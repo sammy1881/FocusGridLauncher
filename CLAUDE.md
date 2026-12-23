@@ -1,25 +1,28 @@
-# CLAUDE.md — OpenLauncher
+# CLAUDE.md — Trellis Launcher (OpenLauncher fork)
 
 This file provides quick-reference instructions for Claude Code and other agents. **Read [`AGENTS.md`](AGENTS.md) first** — it is the canonical engineering guide covering the full architecture map, performance/UX invariants, Work Profile isolation rules, and Room database rules.
 
 ## Critical Build Rules (Do Not Skip)
 
-- **Toolchain**: Gradle `9.7.1`, AGP `9.3.2`, Kotlin `2.4.10`, JDK 25, `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`, Java/Kotlin language level `21`.
-- **Always pin JDK 25** for every Gradle invocation:
+- **Identity**: Trellis Launcher, `applicationId = "io.github.sammy1881.trellis"` (source package temporarily stays `io.github.bonfiglioalessio.openlauncher`; Trellis-only code under `trellis/`). Keep GPL-3.0 `LICENSE`/`NOTICE` and zero `INTERNET` permission.
+- **Toolchain**: Gradle `9.7.1`, AGP `9.3.2`, Kotlin `2.4.10`, JDK 25 where available (this Linux machine uses Temurin 21 at `/home/sachin/jdk21/jdk-21` because `/usr/lib/jvm/java-25-openjdk` is JRE-only), `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`, Java/Kotlin language level `21`.
+- **Pin a full JDK** for every Gradle invocation:
 
   ```bash
-  JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
-  ANDROID_HOME="$HOME/Library/Android/sdk" \
+  export JAVA_HOME=/home/sachin/jdk21/jdk-21   # or a full JDK 25 where available
+  export PATH="$JAVA_HOME/bin:$PATH"
+  export ANDROID_HOME=/home/sachin/Android/Sdk
+  cd /data/Documents/GitHub/FocusGridLauncher
   ./gradlew --no-daemon <tasks>
   ```
 
-  Do not use JDK 17 (too old) or JDK 26/27 (breaks 19 MockK unit tests at `ClassReader.java:200` and final-field reflection).
+  Do not use JDK 17 (too old), JRE-only `/usr/lib/jvm/java-25-openjdk` (no `javac`), or JDK 26/27 (breaks MockK unit tests at `ClassReader.java:200`).
 - **AGP 9**: Do **not** apply `org.jetbrains.kotlin.android` and do **not** add `kotlinOptions {}` (`compileOptions` drives the Kotlin JVM target). Keep `org.jetbrains.kotlin.plugin.compose` applied. Keep `targetSdk` at `36` unless specifically testing Android 17 changes on-device.
 - **Localization**: Keep `values/`, `values-it/`, `values-es/`, `values-pt-rBR/`, `values-el/`, and `values-fi/` in sync. Adding a language needs a new `values-<tag>/strings.xml` with `language_supported` set to `true` plus its locale in `localeFilters` (`app/build.gradle.kts`): the picker lists marked locales. Scheduling is explicit by default: the user writes the title and picks the date and time. A future text-based parser may only suggest a date (for example a tappable "Tomorrow 15:00?" chip) and must never rewrite the title or schedule by itself. Keep any date vocabulary in string resources and never add language booleans in Kotlin. Follow [`translate-guide.md`](translate-guide.md).
 
 ## Key Commands
 
-- Unit tests (248 tests across 50 suites): `:app:testDebugUnitTest`
+- Unit tests (435 tests): `:app:testDebugUnitTest`
 - Android Lint: `:app:lintDebug`
 - R8 release APK (~1.7 MB, auto-uses `key.properties` or local debug keystore): `:app:assembleRelease`
 - Debug APK: `:app:assembleDebug`

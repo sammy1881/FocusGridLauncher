@@ -23,11 +23,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.bonfiglioalessio.openlauncher"
+        applicationId = "io.github.sammy1881.trellis"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.7.0-rc.4"
+        versionCode = 33
+        versionName = "2.0.0-trellis.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -1,4 +1,12 @@
 <p align="center">
+  <img src="docs/icon.png" width="88" height="88" alt="OpenLauncher icon (upstream)" />
+</p>
+
+<h1 align="center">Trellis Launcher</h1>
+
+> **Trellis fork:** This repository is a GPL-3.0 fork of [OpenLauncher](https://github.com/bonfiglioalessio/openLauncher) (based on [yLauncher](https://github.com/ykatchou/ylauncher)). Trellis adds List / Icon Grid / Folders home layouts, Focus profiles, context triggers, notification filtering, and optional header customization on top of OpenLauncher's fast, offline-first foundation. The original upstream README follows below; see [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for the migration plan and [`NOTICE`](NOTICE) for attribution.
+
+<p align="center">
   <img src="docs/icon.png" width="88" height="88" alt="OpenLauncher icon" />
 </p>
 

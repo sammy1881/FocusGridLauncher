@@ -1,19 +1,19 @@
-# FocusGrid on OpenLauncher — Implementation Plan
+# Trellis Launcher on OpenLauncher — Implementation Plan
 
-**Status:** Ready for implementation
-**Fork:** `sammy1881/FocusGridLauncher` ← `bonfiglioalessio/openLauncher` (base commit `ff7b3c9`, GPL-3.0)
-**Local path:** `/data/Documents/GitHub/FocusGridLauncher`
+**Status:** In progress — Phase 0/1 kickstarted (Trellis, formerly Trellis)
+**Fork:** `sammy1881/TrellisLauncher` (repository name to be renamed to Trellis later) ← `bonfiglioalessio/openLauncher` (base commit `ff7b3c9`, GPL-3.0)
+**Local path:** `/data/Documents/GitHub/TrellisLauncher`
 **Old FocusGrid reference:** `/data/Documents/GitHub/MinLauncher` (read-only source for feature logic/UX; do not copy third-party APK assets)
 
-**Product direction:** A different, customizable, still-simple launcher. Users choose **List**, **Icon Grid**, or **Folders** home layouts and change the experience through clear toggles in Settings — not deep configuration trees. Keep FocusGrid's differentiators: focus profiles, context triggers, notification digest/filtering, agenda/weather header, Pro/dev unlock.
+**Product direction:** **Trellis** — a different, customizable, still-simple launcher. Users choose **List**, **Icon Grid**, or **Folders** home layouts and change the experience through clear toggles in Settings — not deep configuration trees. Keep Trellis's differentiators: focus profiles, context triggers, notification digest/filtering, agenda/weather header, Pro/dev unlock.
 
 ---
 
 ## 0. Ground Rules (read before coding)
 
 1. **Read upstream `AGENTS.md` and `CLAUDE.md` first.** They contain the architecture map and hard performance/privacy invariants. Keep them updated as the fork diverges; this plan intentionally supersedes upstream product/branding choices but not recorded technical invariants.
-2. **GPL-3.0 obligations.** This fork stays GPL-3.0. Keep `LICENSE`, copyright notices and attribution; mark modified files clearly; ship corresponding source with any APK/AAB; no closed-source proprietary fork. Add a `NOTICE`/README fork credit to OpenLauncher and the yLauncher lineage. Replace `OpenLauncher` branding/name/logo with FocusGrid before release; do not use upstream trademarks as the product name. **Never inspect/decompile/copy from the Niagara APK or other closed-source APKs.**
-3. **Retain OpenLauncher's stack:** Compose Material 3, Hilt, Room + KSP, DataStore, Navigation Compose, Gradle 9.7.1 / AGP 9.3.2 / Kotlin 2.4.10. Do **not** transplant FocusGrid's manual `AppContainer` or its old Compose screens wholesale. Port logic and ideas into Hilt/Room/HomePrefs.
+2. **GPL-3.0 obligations.** This fork stays GPL-3.0. Keep `LICENSE`, copyright notices and attribution; mark modified files clearly; ship corresponding source with any APK/AAB; no closed-source proprietary fork. Add a `NOTICE`/README fork credit to OpenLauncher and the yLauncher lineage. Replace `OpenLauncher` branding/name/logo with Trellis before release; do not use upstream trademarks as the product name. **Never inspect/decompile/copy from the Niagara APK or other closed-source APKs.**
+3. **Retain OpenLauncher's stack:** Compose Material 3, Hilt, Room + KSP, DataStore, Navigation Compose, Gradle 9.7.1 / AGP 9.3.2 / Kotlin 2.4.10. Do **not** transplant Trellis's manual `AppContainer` or its old Compose screens wholesale. Port logic and ideas into Hilt/Room/HomePrefs.
 4. **Hard technical invariants to preserve:**
    - `AppInfo` stays metadata-only (`@Immutable`); icons only via `AppIconCache` (bounded LRU).
    - No `material-icons-extended`; add small XML vector drawables in `res/drawable/`.
@@ -25,24 +25,24 @@
    - All Android-facing APIs degrade gracefully with try/catch (`SecurityException` included).
    - Do not bypass OS permission grants (no ADB notification-listener grant, no `READ_CALENDAR`/location workarounds).
 
-5. **Terminology:** call FocusGrid's logical profiles **"Focus profiles"** (`FocusProfile`, e.g. Personal/Work) to distinguish them from Android's Work Profile / Private Space (`ProfileKind`). Code should avoid ambiguous `Profile` names.
+5. **Terminology:** call Trellis's logical profiles **"Focus profiles"** (`FocusProfile`, e.g. Personal/Work) to distinguish them from Android's Work Profile / Private Space (`ProfileKind`). Code should avoid ambiguous `Profile` names.
 
-6. **Licensing of ported code:** old FocusGrid code is the user's own; porting it into this GPL-3.0 fork is fine. Do not copy Wallpaper/UI assets unless ownership is confirmed; OpenLauncher has its own launcher icon/fonts/screens.
+6. **Licensing of ported code:** old Trellis code is the user's own; porting it into this GPL-3.0 fork is fine. Do not copy Wallpaper/UI assets unless ownership is confirmed; OpenLauncher has its own launcher icon/fonts/screens.
 
 ---
 
 ## 1. Toolchain & Baseline Build (do this first)
 
 Verified on this machine:
-- JDK 25 exists at `/usr/lib/jvm/java-25-openjdk` (`openjdk 25.0.5.1`). **Use JDK 25** for Gradle, not system JDK 27 or JDK 21.
+- JDK 25 exists at `/usr/lib/jvm/java-25-openjdk` (`openjdk 25.0.5.1`) but it is **JRE-only** (no `javac`) on this machine. Use the installed full **Temurin 21** at `/home/sachin/jdk21/jdk-21` for local Gradle runs; it compiles target 21 and all 435 tests + debug build pass. Use a full JDK 25 on CI/other machines.
 - Android SDK is `/home/sachin/Android/Sdk` (cmdline-tools at `cmdline-tools/latest/bin/sdkmanager`, platform-tools installed).
 - Only `platforms;android-35` / `build-tools;35.0.0` are installed; upstream needs `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`.
 
 Bootstrap:
 
 ```bash
-cd /data/Documents/GitHub/FocusGridLauncher
-git remote -v   # origin = sammy1881/FocusGridLauncher, upstream = bonfiglioalessio/openLauncher
+cd /data/Documents/GitHub/TrellisLauncher
+git remote -v   # origin = sammy1881/TrellisLauncher, upstream = bonfiglioalessio/openLauncher
 printf 'sdk.dir=/home/sachin/Android/Sdk\n' > local.properties
 
 export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
@@ -72,7 +72,7 @@ Use 600 s timeouts for first Gradle run (downloads Gradle 9.7.1 + dependencies).
 
 ### Missing from OpenLauncher — port from `/data/Documents/GitHub/MinLauncher`
 
-| FocusGrid capability | Old source reference | New home |
+| Trellis capability | Old source reference | New home |
 |---|---|---|
 | Focus profiles + per-profile app config (pin/hidden/swipe-up URI) + profile switcher | `data/db/Daos.kt`, `data/model/Models.kt`, `LauncherViewModel.kt` | New Room entities/DAOs + `ui/focus/`, settings section; integrate with `HomeViewModel` |
 | Context triggers (Wi-Fi SSID, Bluetooth, daily schedule, 15-min fallback) + QS tile | `trigger/*`, `tile/FocusTileService.kt`, `schedule/*` | `data/trigger/` + `service/FocusTileService.kt`, Hilt-injected engine started from `OpenLauncherApp` |
@@ -83,26 +83,34 @@ Use 600 s timeouts for first Gradle run (downloads Gradle 9.7.1 + dependencies).
 | Header themes / customization toggles | `ui/HeaderThemes.kt`, `theme/Personalization.kt` | Extend existing `ClockStyle`/`HomePrefs` instead of duplicating |
 | Focus timer / day summary / relative time | `timer/FocusTimer.kt`, `summary/DaySummary.kt`, `search/RelativeTime.kt` | Port only if used by UI; pure logic + tests |
 
-Do **not** port: old `FocusGridApp` manual DI, old AndroidView/Compose theme stack, duplicate icon pack loader, duplicate search/drawer, old keystore/billing wiring, or old wallpapers/icons.
+Do **not** port: old `TrellisApp` manual DI, old AndroidView/Compose theme stack, duplicate icon pack loader, duplicate search/drawer, old keystore/billing wiring, or old wallpapers/icons.
 
 ---
 
 ## 3. Implementation Phases
 
+### Kickstart status (done in initial migration)
+
+- **Phase 0 done:** `applicationId = "io.github.sammy1881.trellis"`, label **Trellis** in all locales, `versionCode 33` / `versionName "2.0.0-trellis.0"`, new launcher icon, `NOTICE`, README fork credit, CHANGELOG entry. Source package remains `io.github.bonfiglioalessio.openlauncher`; new code lives under `.../trellis/`.
+- **Pure logic + tests ported** into `.../trellis/`: `pro/ProFeatures`, `trigger/ContextTriggerEvaluator`, `schedule/ScheduleLogic`, `weather/Weather + HomeMood`, `timer/FocusTimer`, `summary/DaySummary`, `search/RelativeTime`, `launcher/AppClassifier`, `theme/DaylightDim + WallpaperTheming + Personalization`, `model/FocusModels` (pure, no Room yet).
+- **Phase 1 core done:** `data/model/HomeLayoutMode.kt`; `HomePrefs` + `PrefsRepository` keys/setters `homeLayoutMode`, `gridColumns` (3–5), `showAgendaHeader`, `showWeatherHeader`, `showFocusDigest`, `showFocusProfilesBar`; all added to `BackupSetting.all`; Settings → Home → Home style selector + grid columns; `ui/home/HomeLayouts.kt` renders **Icon Grid** and **Folders** layouts in `HomeScreen` (List unchanged). Tests added for mode parsing/clamping, prefs persistence/clamping, backup round-trip.
+- **Not done yet:** agenda/weather/digest/profile toggles are persisted but not wired to UI/Actions; folder/workspace persistence, Focus profiles Room migration, triggers/tile, digest, weather, Pro entitlement repo + dev toggle, translations for new strings (English keys added only).
+- **Verified:** `:app:testDebugUnitTest` green (435 tests, 0 failures), `:app:assembleDebug` green, APK package `io.github.sammy1881.trellis`, label `Trellis`, merged manifest has no `INTERNET`.
+
 ### Phase 0 — Fork hygiene & baseline (small)
 
 Files:
-- `app/build.gradle.kts`: set `applicationId = "com.focusgrid.launcher"` (keep namespace/source package `io.github.bonfiglioalessio.openlauncher` for now to avoid a noisy import rewrite; note this in README). Keep `versionCode` increasing from upstream. Fresh product = old FocusGrid APK can be uninstalled; do not promise in-place upgrade from old FocusGrid.
-- `res/values/strings.xml`: `app_name` → `FocusGrid`; update launcher label.
-- Replace launcher icon/monochrome foreground with FocusGrid assets (new/simple vector; don't copy Niagara assets).
+- `app/build.gradle.kts`: set `applicationId = "io.github.sammy1881.trellis"` (keep namespace/source package `io.github.bonfiglioalessio.openlauncher` for now to avoid a noisy import rewrite; note this in README). Keep `versionCode` increasing from upstream. Fresh product = old Trellis APK can be uninstalled; do not promise in-place upgrade from old Trellis.
+- `res/values/strings.xml`: `app_name` → `Trellis`; update launcher label.
+- Replace launcher icon/monochrome foreground with Trellis assets (new/simple vector; don't copy Niagara assets).
 - Add `NOTICE` and a README fork section crediting OpenLauncher/yLauncher + GPL-3.0; update `CHANGELOG.md` `[Unreleased]`.
 - Add `upstream` remote is already configured; keep upstream merges manual/selective because product direction diverges.
 
-Acceptance: `:app:testDebugUnitTest :app:assembleDebug` green; app installs as `com.focusgrid.launcher` with label FocusGrid; GPL files intact.
+Acceptance: `:app:testDebugUnitTest :app:assembleDebug` green; app installs as `io.github.sammy1881.trellis` with label Trellis; GPL files intact.
 
 ### Phase 1 — Preference & Settings foundation + **Home layout switch** (user priority)
 
-Goal: make the launcher feel like FocusGrid immediately: one clear choice of home style plus simple toggles.
+Goal: make the launcher feel like Trellis immediately: one clear choice of home style plus simple toggles.
 
 1. Extend `HomePrefs` (`data/repository/PrefsRepository.kt`) with:
    - `homeLayoutMode`: enum `ListView`, `IconGrid`, `Folders` stored as string id (`app/src/main/.../data/model/HomeLayoutMode.kt`). Default `LIST` preserves existing upstream home.
@@ -140,7 +148,7 @@ Acceptance: two seeded profiles work out of the box; switching changes home filt
 
 ### Phase 3 — Context triggers + Quick Settings tile
 
-1. Port from old FocusGrid:
+1. Port from old Trellis:
    - `ContextTriggerEngine` (Hilt `@Singleton`, own `CoroutineScope(SupervisorJob() + Dispatchers.Default)`, starts from app init safely inside try/catch).
    - Trigger types: Wi-Fi SSID (`ConnectivityManager.NetworkCallback` + current network capabilities check), Bluetooth device (`BluetoothManager.getConnectedDevices` + receiver), daily schedule (`AlarmManager.setInexactRepeating`, no exact-alarm permission), 15-minute periodic WorkManager fallback with unique work name and `ExistingPeriodicWorkPolicy.KEEP`. Engine checks entitlement/pro state and active triggers dynamically; stop listeners when no triggers/disabled.
    - `TriggerReceiver` (`exported=false`, uses `goAsync()` + `finally { pendingResult.finish() }`) for scheduled alarms and Bluetooth broadcasts.
@@ -154,7 +162,7 @@ Acceptance: build/test green without permissions or providers (no crashes); with
 
 ### Phase 4 — Notification filtering + Focus Digest
 
-Decision: FocusGrid's persisted digest is a deliberate product feature that conflicts with upstream OpenLauncher's "zero notification disk persistence" invariant. Replace that invariant explicitly for this fork:
+Decision: Trellis's persisted digest is a deliberate product feature that conflicts with upstream OpenLauncher's "zero notification disk persistence" invariant. Replace that invariant explicitly for this fork:
 - Keep **media controls and inline notification previews in memory only** (no persistence).
 - Add an **opt-in Focus Digest** that stores only minimal filtered-notification metadata (`package`, `appLabel` snapshot, `title`, `text`, `postedAt`, `profileId?`) locally in Room; exclude digest from backups; never log notification content; never send over network. Update `AGENTS.md`, README privacy text, and privacy policy HTML (`docs/privacy-policy.html`) to disclose this before release. User must grant Notification Access in system settings; never bypass it.
 
@@ -170,9 +178,9 @@ Acceptance: notification access off → no crash and enable card works; filterin
 1. Agenda header:
    - Reuse existing `data/calendar/CalendarRepository.kt` and permission flow; add a compact home header mode (states: Loading, PermissionRequired with button, Empty, Upcoming) controlled by `showAgendaHeader`; reuse Timeline/Glance data rather than querying CalendarContract twice. Respect hidden calendar IDs.
 2. Weather:
-   - Keep **no `INTERNET` permission**. Integrate Breezy Weather as an optional companion/weather provider (if unavailable, settings explains/weather toggle hides gracefully). Do not add location/network fetch inside FocusGrid; show last known weather if companion provides it.
+   - Keep **no `INTERNET` permission**. Integrate Breezy Weather as an optional companion/weather provider (if unavailable, settings explains/weather toggle hides gracefully). Do not add location/network fetch inside Trellis; show last known weather if companion provides it.
    - Abstract provider interface (`data/weather/WeatherProvider.kt`) + pure `WeatherCodeTest` mapping; cache transiently in memory only (do not add network/disk cache).
-3. Header themes: extend existing `ClockStyle`/header composables with FocusGrid's header themes (editorial/minimal/serif/mono) as simple style picker; derive colors from existing `WallpaperContrast`/theme utilities. No new `material-icons-extended`; use XML icons for calendar/weather if needed.
+3. Header themes: extend existing `ClockStyle`/header composables with Trellis's header themes (editorial/minimal/serif/mono) as simple style picker; derive colors from existing `WallpaperContrast`/theme utilities. No new `material-icons-extended`; use XML icons for calendar/weather if needed.
 4. Settings: toggles for agenda/weather and header style; all backed by `HomePrefs` + `BackupSetting.all` where appropriate.
 
 Acceptance: permission denied → graceful agenda card; no calendar providers → no crash; weather unavailable/Breezy missing → clean disabled state; zero `INTERNET` permission verified in merged manifest.
@@ -180,7 +188,7 @@ Acceptance: permission denied → graceful agenda card; no calendar providers �
 ### Phase 6 — Pro entitlement & dev unlock
 
 1. Port `ProFeatures` rules as pure object + Hilt `EntitlementRepository` reading DataStore `dev_pro_unlock` and optional `play_pro_entitled` (same `proUnlocked = playProEntitled || devProUnlock`; **no Play Billing wiring/UI in this phase**; keep billing dependency out unless already present — it is not in OpenLauncher).
-2. Keep upstream OpenLauncher features free unless product explicitly decides otherwise; gate FocusGrid additions: context triggers, >2 Focus profiles, full digest history (free latest 5), optional advanced FocusGrid styling packs. Add concise Pro markers/prompt dialog and a clearly labelled **"Developer / Sideload Pro Unlock"** switch in Settings.
+2. Keep upstream OpenLauncher features free unless product explicitly decides otherwise; gate Trellis additions: context triggers, >2 Focus profiles, full digest history (free latest 5), optional advanced Trellis styling packs. Add concise Pro markers/prompt dialog and a clearly labelled **"Developer / Sideload Pro Unlock"** switch in Settings.
 3. Tests: pure `ProFeaturesTest` for limits/gating, entitlement repository tests; ensure default free behavior works and dev toggle persists/backups per decision.
 
 Acceptance: all free flows work; dev toggle flips gating immediately; no billing/Android purchase UI appears unless explicitly requested.
@@ -196,7 +204,7 @@ Acceptance: all free flows work; dev toggle flips gating immediately; no billing
    ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --stacktrace
    ```
    Inspect release APK manifest permissions (`aapt2 dump permissions` or apkanalyzer) to confirm no `INTERNET`, correct services/permissions, release signing config; release APK path `app/build/outputs/apk/release/app-release.apk`.
-3. Update tests count/docs; commit logically on fork `main` and push to `origin` (`sammy1881/FocusGridLauncher`), never push to `upstream`.
+3. Update tests count/docs; commit logically on fork `main` and push to `origin` (`sammy1881/TrellisLauncher`), never push to `upstream`.
 4. Add/update `AGENTS.md` with fork-specific commands (JDK 25 path, SDK 37 requirement, zero INTERNET invariant, digest privacy exception, Focus profiles naming, home layout invariants).
 
 ---
@@ -204,7 +212,7 @@ Acceptance: all free flows work; dev toggle flips gating immediately; no billing
 ## 4. Acceptance Checklist (end state)
 
 - [ ] Fork builds on JDK 25 / compileSdk 37 and all upstream + new JVM tests pass.
-- [ ] App identity/label/icon are FocusGrid; GPL-3.0 LICENSE/attribution preserved; no upstream/third-party trademarks or assets misused.
+- [ ] App identity/label/icon are Trellis; GPL-3.0 LICENSE/attribution preserved; no upstream/third-party trademarks or assets misused.
 - [ ] Home style switch: List / Icon Grid / Folders, persisted and backed up, with simple toggles for clock, agenda, weather, digest, media, profiles bar and charts/settings.
 - [ ] Focus profiles seeded (Personal/Work), switchable, per-profile app overrides, notification filter toggle, wallpaper dim/accent applied.
 - [ ] Context triggers (Wi-Fi/Bluetooth/schedule) + 15-min fallback + QS tile work and degrade gracefully without permissions; inexact alarms/unique KEEP work only.

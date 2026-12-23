@@ -38,6 +38,7 @@ import io.github.bonfiglioalessio.openlauncher.data.model.serializeStoredHomeWid
 import io.github.bonfiglioalessio.openlauncher.data.model.DrawerFoldersMode
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.util.AppFontPreset
 import io.github.bonfiglioalessio.openlauncher.util.BottomBarMode
 import io.github.bonfiglioalessio.openlauncher.util.ClockFontPreset
@@ -120,7 +121,19 @@ data class HomePrefs(
     val widgetCarouselHeight: String = WidgetCarouselHeight.MEDIUM.id,
     val widgetMonochromeTheme: Boolean = true,
     val widgetCornerRadiusDp: Int = WIDGET_CORNER_RADIUS_AUTO,
+    /** Home presentation: vertical list (upstream default), icon grid, or folders-first. */
+    val homeLayoutMode: String = HomeLayoutMode.LIST.id,
+    /** Column count for Icon Grid and Folders home layouts (3–5). */
+    val gridColumns: Int = HomeLayoutMode.DEFAULT_GRID_COLUMNS,
+    /** Trellis header/digest/profile toggles (foundation; UI wired in later phases). */
+    val showAgendaHeader: Boolean = false,
+    val showWeatherHeader: Boolean = false,
+    val showFocusDigest: Boolean = false,
+    val showFocusProfilesBar: Boolean = false,
 ) {
+    val resolvedHomeLayoutMode: HomeLayoutMode
+        get() = HomeLayoutMode.fromId(homeLayoutMode)
+
     val resolvedFavoritesDisplayMode: FavoritesDisplayMode
         get() = FavoritesDisplayMode.fromId(favoritesDisplayMode)
 
@@ -226,6 +239,12 @@ class PrefsRepository internal constructor(
         val WIDGET_CAROUSEL_HEIGHT = stringPreferencesKey("widget_carousel_height")
         val WIDGET_MONOCHROME_THEME = booleanPreferencesKey("widget_monochrome_theme")
         val WIDGET_CORNER_RADIUS_DP = intPreferencesKey("widget_corner_radius_dp")
+        val HOME_LAYOUT_MODE = stringPreferencesKey("home_layout_mode")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val SHOW_AGENDA_HEADER = booleanPreferencesKey("show_agenda_header")
+        val SHOW_WEATHER_HEADER = booleanPreferencesKey("show_weather_header")
+        val SHOW_FOCUS_DIGEST = booleanPreferencesKey("show_focus_digest")
+        val SHOW_FOCUS_PROFILES_BAR = booleanPreferencesKey("show_focus_profiles_bar")
     }
 
     /** Apps hidden from the drawer (A–Z, Work, recent installs); search shows them only on an exact full-name match. */
@@ -334,6 +353,14 @@ class PrefsRepository internal constructor(
             widgetMonochromeTheme = p[WIDGET_MONOCHROME_THEME] ?: true,
             widgetCornerRadiusDp = p[WIDGET_CORNER_RADIUS_DP]?.let(::clampWidgetCornerRadiusDp)
                 ?: WIDGET_CORNER_RADIUS_AUTO,
+            homeLayoutMode = HomeLayoutMode.fromId(p[HOME_LAYOUT_MODE]).id,
+            gridColumns = HomeLayoutMode.clampGridColumns(
+                p[GRID_COLUMNS] ?: HomeLayoutMode.DEFAULT_GRID_COLUMNS,
+            ),
+            showAgendaHeader = p[SHOW_AGENDA_HEADER] ?: false,
+            showWeatherHeader = p[SHOW_WEATHER_HEADER] ?: false,
+            showFocusDigest = p[SHOW_FOCUS_DIGEST] ?: false,
+            showFocusProfilesBar = p[SHOW_FOCUS_PROFILES_BAR] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -695,6 +722,30 @@ class PrefsRepository internal constructor(
 
     suspend fun setWidgetCornerRadiusDp(radiusDp: Int) {
         dataStore.edit { it[WIDGET_CORNER_RADIUS_DP] = clampWidgetCornerRadiusDp(radiusDp) }
+    }
+
+    suspend fun setHomeLayoutMode(mode: HomeLayoutMode) {
+        dataStore.edit { it[HOME_LAYOUT_MODE] = mode.id }
+    }
+
+    suspend fun setGridColumns(columns: Int) {
+        dataStore.edit { it[GRID_COLUMNS] = HomeLayoutMode.clampGridColumns(columns) }
+    }
+
+    suspend fun setShowAgendaHeader(show: Boolean) {
+        dataStore.edit { it[SHOW_AGENDA_HEADER] = show }
+    }
+
+    suspend fun setShowWeatherHeader(show: Boolean) {
+        dataStore.edit { it[SHOW_WEATHER_HEADER] = show }
+    }
+
+    suspend fun setShowFocusDigest(show: Boolean) {
+        dataStore.edit { it[SHOW_FOCUS_DIGEST] = show }
+    }
+
+    suspend fun setShowFocusProfilesBar(show: Boolean) {
+        dataStore.edit { it[SHOW_FOCUS_PROFILES_BAR] = show }
     }
 
     /** The stored values as they are now, for a backup. */

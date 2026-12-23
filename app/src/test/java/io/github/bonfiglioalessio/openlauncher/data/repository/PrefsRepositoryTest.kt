@@ -7,6 +7,7 @@ import io.github.bonfiglioalessio.openlauncher.data.model.DEFAULT_QUICK_BUTTON_T
 import io.github.bonfiglioalessio.openlauncher.data.model.DEFAULT_QUICK_CHIPS
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_HOME_WIDGETS
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickButtonAction
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickChip
@@ -505,6 +506,44 @@ class PrefsRepositoryTest {
             repo.setHiddenCalendarIds(emptySet())
             assertTrue(repo.homePrefs.first().hiddenCalendarIds.isEmpty())
             assertNull(repo.snapshot()[PrefsRepository.HIDDEN_CALENDAR_IDS])
+        }
+
+
+    @Test
+    fun `home layout and focus foundation prefs default safely and persist`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = createRepo(backgroundScope)
+            val defaults = repo.homePrefs.first()
+            assertEquals(HomeLayoutMode.LIST, defaults.resolvedHomeLayoutMode)
+            assertEquals(HomeLayoutMode.LIST.id, defaults.homeLayoutMode)
+            assertEquals(HomeLayoutMode.DEFAULT_GRID_COLUMNS, defaults.gridColumns)
+            assertFalse(defaults.showAgendaHeader)
+            assertFalse(defaults.showWeatherHeader)
+            assertFalse(defaults.showFocusDigest)
+            assertFalse(defaults.showFocusProfilesBar)
+
+            repo.setHomeLayoutMode(HomeLayoutMode.ICON_GRID)
+            repo.setGridColumns(5)
+            repo.setShowAgendaHeader(true)
+            repo.setShowWeatherHeader(true)
+            repo.setShowFocusDigest(true)
+            repo.setShowFocusProfilesBar(true)
+
+            val updated = repo.homePrefs.first()
+            assertEquals(HomeLayoutMode.ICON_GRID, updated.resolvedHomeLayoutMode)
+            assertEquals(5, updated.gridColumns)
+            assertTrue(updated.showAgendaHeader)
+            assertTrue(updated.showWeatherHeader)
+            assertTrue(updated.showFocusDigest)
+            assertTrue(updated.showFocusProfilesBar)
+
+            repo.setGridColumns(99)
+            assertEquals(5, repo.homePrefs.first().gridColumns)
+            repo.setGridColumns(1)
+            assertEquals(3, repo.homePrefs.first().gridColumns)
+
+            repo.setHomeLayoutMode(HomeLayoutMode.FOLDERS)
+            assertEquals(HomeLayoutMode.FOLDERS, repo.homePrefs.first().resolvedHomeLayoutMode)
         }
 
 }

@@ -1,4 +1,4 @@
-# AGENTS.md — OpenLauncher Engineering Guide
+# AGENTS.md — Trellis Launcher Engineering Guide (OpenLauncher fork)
 
 Canonical reference for AI coding agents working in this repository. Keep [`CLAUDE.md`](CLAUDE.md) and [`README.md`](README.md) aligned with this file.
 
@@ -6,8 +6,9 @@ Canonical reference for AI coding agents working in this repository. Keep [`CLAU
 
 ## 1. Project Identity & Language
 
-- **App Name**: `OpenLauncher` (`app/src/main/res/values/strings.xml`).
-- **Application ID**: `applicationId = "io.github.bonfiglioalessio.openlauncher"` (`app/build.gradle.kts`). Keep it stable across releases so wireless/USB installs update in-place without resetting the device's default launcher or Notification Access grant.
+- **App Name**: `Trellis` (`app/src/main/res/values/strings.xml`). Trellis is a GPL-3.0 fork of OpenLauncher (see `NOTICE`); upstream attribution and `LICENSE` must be preserved.
+- **Application ID**: `applicationId = "io.github.sammy1881.trellis"` (`app/build.gradle.kts`). The Kotlin namespace/source package remains `io.github.bonfiglioalessio.openlauncher` for now to keep upstream merges readable; new Trellis-only logic lives under `.../trellis/`.
+- **Product direction**: simple user-facing toggles, **List / Icon Grid / Folders** Home layouts, Focus profiles, optional context triggers/notification digest/agenda header. Keep zero `INTERNET` permission (weather will use an optional companion app). See `IMPLEMENTATION_PLAN.md` for the phased plan and current kickstart status.
 - **UI Copy Language**: Strings live in `res/values/strings.xml` (English), `res/values-it/strings.xml` (Italian), `res/values-es/strings.xml` (Spanish), `res/values-pt-rBR/strings.xml` (Brazilian Portuguese), `res/values-el/strings.xml` (Greek), and `res/values-fi/strings.xml` (Finnish). The in-app language picker applies the choice to the application and activity contexts.
 - **Adding a Language**: Create `res/values-<tag>/strings.xml` with the same keys, set `language_supported` to `true`, and add the locale to `localeFilters` in `app/build.gradle.kts`. No Kotlin change is needed: `AppLocale` lists marked locales. Scheduling is explicit today, so there are no date-parser arrays to translate. A future text-based parser may only suggest a date and never rewrite the title or schedule by itself; keep its vocabulary in string resources. Never add language booleans (`isItalian`) or hardcoded word lists in code. See [`translate-guide.md`](translate-guide.md).
 - **Design Docs**: See `docs/superpowers/specs/2026-12-01-niagara-style-launcher-design.md` and `docs/superpowers/plans/2026-12-01-niagara-style-launcher.md` for architecture rationale.
@@ -45,6 +46,7 @@ app/src/main/java/io/github/bonfiglioalessio/openlauncher/
 │       ├── AppRepository.kt             # Synchronized LauncherApps query + PackageManager callback
 │       ├── HomeShortcutRepository.kt    # Live shortcut state, startShortcut, pin requests, pinned-set sync, searchableShortcuts
 │       └── PrefsRepository.kt           # Slim DataStore prefs (HomePrefs: hideStatusBar, hideNavBar, leftHandMode, showMediaWidget, iconPackPackage, clockFontPreset, clockFormat, showNotificationPreviews, textSizeScale, separateTextSizes + home/drawer text sp)
+├── trellis/                             # Trellis-only ported logic (pure JVM, unit tested): pro/, trigger/, schedule/, weather/, timer/, summary/, search/, launcher/, theme/, model/
 ├── service/MediaNotificationListener.kt # Ephemeral in-memory NotificationListenerService (media + Home previews, zero disk storage)
 ├── ui/
 │   ├── home/
@@ -53,6 +55,7 @@ app/src/main/java/io/github/bonfiglioalessio/openlauncher/
 │   │   ├── AlphabetOverlay.kt           # Single persistent LazyColumn, synchronous scrub scroll, zero-FBO edge fade, Search FAB
 │   │   ├── SearchOverlay.kt             # Translucent Search pill, suggestions/fuzzy results, 2-step Back, keyboard FAB
 │   │   ├── RecentInstallsOverlay.kt     # Recently installed user apps list
+│   │   ├── HomeLayouts.kt              # Trellis Home presentation slots: icon grid + folders-first (List stays in HomeScreen)
 │   │   └── EditFavoritesSheet.kt        # Drag-and-drop favorites reorder modal
 │   ├── components/
 │   │   ├── NiagaraWaveRail.kt           # GPU wave rail (Y+X thumb tracking, circular pop-out bubble, Pixel haptics, Back-safe exclusion)
@@ -80,16 +83,20 @@ app/src/main/java/io/github/bonfiglioalessio/openlauncher/
 ## 3. Toolchain & Build Commands
 
 - **Toolchain**: Gradle `9.7.1`, AGP `9.3.2`, Kotlin `2.4.10`, Compose BOM `2026.08.00`, `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`, Java/Kotlin target `21`.
-- **Mandatory JDK 25**: System default Java (`17`) is too old and Homebrew `openjdk` (`26`/`27`) fails 19 MockK unit tests (`IllegalArgumentException at ClassReader.java:200` — ASM cannot parse class file v70+ and final-field reflection warns/fails). Always pin Android Studio's JBR 25:
+- **JDK**: Use JDK 25 where a full JDK is available (CI/upstream). On this Linux dev machine `/usr/lib/jvm/java-25-openjdk` is a **JRE-only** install (no `javac`), so Gradle must use the installed Temurin 21 at `/home/sachin/jdk21/jdk-21`: all unit tests and debug builds pass with it. Avoid system JDK 27 (breaks MockK ASM). Local commands:
 
 ```bash
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
-ANDROID_HOME="$HOME/Library/Android/sdk" \
-./gradlew --no-daemon <tasks>
+cd /data/Documents/GitHub/FocusGridLauncher
+export JAVA_HOME=/home/sachin/jdk21/jdk-21   # use a full JDK 25 instead if available
+export PATH="$JAVA_HOME/bin:$PATH"
+export ANDROID_HOME=/home/sachin/Android/Sdk
+export ANDROID_SDK_ROOT=/home/sachin/Android/Sdk
+./gradlew --no-daemon :app:testDebugUnitTest
 ```
+- **SDK**: `platforms;android-37.0` and `build-tools;37.0.0` are installed at `/home/sachin/Android/Sdk`; `local.properties` is gitignored and points there.
 
 - **Verification commands**:
-  - Unit tests (248 tests across 50 suites): `:app:testDebugUnitTest`
+  - Unit tests (435 tests after the Trellis kickstart): `:app:testDebugUnitTest`
   - Android Lint: `:app:lintDebug`
   - R8 release APK (~1.7 MB): `:app:assembleRelease` (`app/build/outputs/apk/release/app-release.apk`)
   - Debug APK: `:app:assembleDebug` (`app/build/outputs/apk/debug/app-debug.apk`)
@@ -126,7 +133,9 @@ ANDROID_HOME="$HOME/Library/Android/sdk" \
 10. **Home Shortcuts**: `home_shortcuts` is the source of truth; `HomeShortcutRepository` re-pins/unpins with `LauncherApps.pinShortcuts` whenever the rows change, so never pin or unpin elsewhere. Shortcut icons live in `ShortcutIconCache`, never in models. Private Space shortcuts are never stored, and everything needs `hasShortcutHostPermission()` (default launcher). Search reads shortcuts (`HomeShortcutRepository.searchableShortcuts`, one query per profile) only while `HomeUiMode.Search` is open and on `changes` ticks, never per keystroke; hidden apps and Private Space are excluded.
 11. **Security & Permissions**:
     - `MediaNotificationListener` and `NotificationPreviewStore` must store **zero** notifications on disk (no Room/DataStore/file persistence, no `Bitmap`/`PendingIntent` retention) — ephemeral single-line summaries in RAM only. Titles and texts are read (`Notification.extras`) only while `NotificationPreviewStore.needsDetails` is true (Hub chip/overlay or an inline-notifications surface on); the count-only badges never read them.
-    - Backups (`data/backup/`) go through the system file picker only (no storage permission, no network). Never export search history, notifications, widget ids or Private Space apps; a new persisted setting must be added to `BackupSetting.all` (or the app-key settings in `BackupMapping`) or deliberately left out.
+    - Backups (`data/backup/`) go through the system file picker only (no storage permission, no network). Never export search history, notifications, widget ids or Private Space apps; a new persisted setting must be added to `BackupSetting.all` (or the app-key settings in `BackupMapping`) or deliberately left out. Trellis `HomeLayoutMode`, `GRID_COLUMNS`, and `SHOW_AGENDA_HEADER` / `SHOW_WEATHER_HEADER` / `SHOW_FOCUS_DIGEST` / `SHOW_FOCUS_PROFILES_BAR` are already in `BackupSetting.all`.
+    - Keep **zero `INTERNET`** permission. Only weather via an optional Breezy Weather companion may be added later, without adding the permission to Trellis.
+    - On Home, `HomePrefs.resolvedHomeLayoutMode` selects List / Icon Grid / Folders; only the content slot in `HomeScreen` changes (`HomeLayouts.kt`), so gestures, bottom dock, search, drawer and Work/Private isolation stay shared. Never delete favorites/folders when switching layout.
     - Contacts in Search are opt-in (`HomePrefs.searchContacts` + `READ_CONTACTS`): `ContactsRepository` reads names only while `HomeUiMode.Search` is open, once per opening (never per keystroke), and they stay in memory only: never Room/DataStore, search history or backups.
     - Never bypass Android permission checks or grant `enabled_notification_listeners` via `adb shell cmd notification allow_listener` or similar; users grant Notification Access in system Settings.
 12. **Device Deployment**: Always check `adb devices -l`, pass `-s <serial>` explicitly, verify `ro.product.model`, and never run `adb uninstall` automatically on signature mismatch.

@@ -100,6 +100,7 @@ import io.github.bonfiglioalessio.openlauncher.data.media.MediaPlaybackState
 import io.github.bonfiglioalessio.openlauncher.data.model.AlphabetListRow
 import io.github.bonfiglioalessio.openlauncher.data.model.AppInfo
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeEntry
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickButtonAction
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickChip
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickChipAction
@@ -961,89 +962,144 @@ fun HomeScreen(
                                 )
                             }
                         }
-                    } else {
-                        items(
-                            items = homeEntries,
-                            key = { it.stableKey },
-                        ) { entry ->
-                            when (entry) {
-                                is HomeEntry.App -> {
-                                    val resolved = entry.appInfo
-                                    val notifCount = if (homePrefs.showNotificationPreviews) {
-                                        notificationPreviews[resolved.appKey]?.count ?: 0
-                                    } else {
-                                        0
+                    } else when (homePrefs.resolvedHomeLayoutMode) {
+                        HomeLayoutMode.LIST -> {
+                            items(
+                                items = homeEntries,
+                                key = { it.stableKey },
+                            ) { entry ->
+                                when (entry) {
+                                    is HomeEntry.App -> {
+                                        val resolved = entry.appInfo
+                                        val notifCount = if (homePrefs.showNotificationPreviews) {
+                                            notificationPreviews[resolved.appKey]?.count ?: 0
+                                        } else {
+                                            0
+                                        }
+                                        ExpandableAppRow(
+                                            app = resolved,
+                                            badgeCount = notifCount,
+                                            notifications = inlineNotifications[resolved.appKey].orEmpty(),
+                                            inlineEnabled = homePrefs.inlineNotificationsFavorites,
+                                            expanded = resolved.appKey in expandedFavoriteKeys,
+                                            onExpandedChange = { open ->
+                                                expandedFavoriteKeys = if (open) {
+                                                    expandedFavoriteKeys + resolved.appKey
+                                                } else {
+                                                    expandedFavoriteKeys - resolved.appKey
+                                                }
+                                            },
+                                            actions = inlineNotificationActions,
+                                            nowMillis = nowMillis,
+                                            showIcon = homePrefs.showFavoriteIcons,
+                                            showLabel = homePrefs.showFavoriteLabels,
+                                            fillWidth = fillRowWidth,
+                                            onClick = { launchApp(resolved, false) },
+                                            onLongClick = {
+                                                modals.modalFolderContextId = null
+                                                modals.modalApp = resolved
+                                            },
+                                            onSwipeAction = {
+                                                modals.modalFolderContextId = null
+                                                modals.modalApp = resolved
+                                            },
+                                            swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
+                                        )
                                     }
-                                    ExpandableAppRow(
-                                        app = resolved,
-                                        badgeCount = notifCount,
-                                        notifications = inlineNotifications[resolved.appKey].orEmpty(),
-                                        inlineEnabled = homePrefs.inlineNotificationsFavorites,
-                                        expanded = resolved.appKey in expandedFavoriteKeys,
-                                        onExpandedChange = { open ->
-                                            expandedFavoriteKeys = if (open) {
-                                                expandedFavoriteKeys + resolved.appKey
-                                            } else {
-                                                expandedFavoriteKeys - resolved.appKey
-                                            }
-                                        },
-                                        actions = inlineNotificationActions,
-                                        nowMillis = nowMillis,
-                                        showIcon = homePrefs.showFavoriteIcons,
-                                        showLabel = homePrefs.showFavoriteLabels,
-                                        fillWidth = fillRowWidth,
-                                        onClick = { launchApp(resolved, false) },
-                                        onLongClick = {
-                                            modals.modalFolderContextId = null
-                                            modals.modalApp = resolved
-                                        },
-                                        onSwipeAction = {
-                                            modals.modalFolderContextId = null
-                                            modals.modalApp = resolved
-                                        },
-                                        swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
-                                    )
-                                }
 
-                                is HomeEntry.Folder -> {
-                                    val folderNotifCount = aggregateFolderNotifications(
-                                        folderApps = entry.apps,
-                                        previews = notificationPreviews,
-                                        showPreviews = homePrefs.showNotificationPreviews,
-                                    )
-                                    FolderRow(
-                                        folder = entry,
-                                        notificationCount = folderNotifCount,
-                                        showIcon = homePrefs.showFavoriteIcons,
-                                        showLabel = homePrefs.showFavoriteLabels,
-                                        fillWidth = fillRowWidth,
-                                        onClick = { modals.openFolderId = entry.id },
-                                        onLongClick = { modals.editingFolderId = entry.id },
-                                        onSwipeAction = { modals.editingFolderId = entry.id },
-                                        swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
-                                        folderIconStyle = homePrefs.resolvedFolderIconStyle,
-                                    )
-                                }
+                                    is HomeEntry.Folder -> {
+                                        val folderNotifCount = aggregateFolderNotifications(
+                                            folderApps = entry.apps,
+                                            previews = notificationPreviews,
+                                            showPreviews = homePrefs.showNotificationPreviews,
+                                        )
+                                        FolderRow(
+                                            folder = entry,
+                                            notificationCount = folderNotifCount,
+                                            showIcon = homePrefs.showFavoriteIcons,
+                                            showLabel = homePrefs.showFavoriteLabels,
+                                            fillWidth = fillRowWidth,
+                                            onClick = { modals.openFolderId = entry.id },
+                                            onLongClick = { modals.editingFolderId = entry.id },
+                                            onSwipeAction = { modals.editingFolderId = entry.id },
+                                            swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
+                                            folderIconStyle = homePrefs.resolvedFolderIconStyle,
+                                        )
+                                    }
 
-                                is HomeEntry.Shortcut -> {
-                                    val unavailableText = stringResource(R.string.shortcut_unavailable)
-                                    HomeShortcutRow(
-                                        entry = entry,
-                                        showIcon = homePrefs.showFavoriteIcons,
-                                        showLabel = homePrefs.showFavoriteLabels,
-                                        fillWidth = fillRowWidth,
-                                        onClick = {
-                                            if (!viewModel.launchHomeShortcut(entry)) {
-                                                context.showToast(
-                                                    entry.disabledMessage ?: unavailableText
-                                                )
-                                            }
-                                        },
-                                        onLongClick = { modals.modalShortcut = entry },
-                                        onSwipeAction = { modals.modalShortcut = entry },
-                                        swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
-                                    )
+                                    is HomeEntry.Shortcut -> {
+                                        val unavailableText = stringResource(R.string.shortcut_unavailable)
+                                        HomeShortcutRow(
+                                            entry = entry,
+                                            showIcon = homePrefs.showFavoriteIcons,
+                                            showLabel = homePrefs.showFavoriteLabels,
+                                            fillWidth = fillRowWidth,
+                                            onClick = {
+                                                if (!viewModel.launchHomeShortcut(entry)) {
+                                                    context.showToast(
+                                                        entry.disabledMessage ?: unavailableText
+                                                    )
+                                                }
+                                            },
+                                            onLongClick = { modals.modalShortcut = entry },
+                                            onSwipeAction = { modals.modalShortcut = entry },
+                                            swipeDirection = if (homePrefs.leftHandMode) -1f else 1f,
+                                        )
+                                    }
                                 }
+                            }
+                        }
+
+                        HomeLayoutMode.ICON_GRID -> {
+                            item(key = "home_icon_grid") {
+                                HomeEntryGrid(
+                                    entries = homeEntries,
+                                    columns = homePrefs.gridColumns,
+                                    homePrefs = homePrefs,
+                                    notificationPreviews = notificationPreviews,
+                                    onAppClick = { app -> launchApp(app, false) },
+                                    onAppLongClick = { app ->
+                                        modals.modalFolderContextId = null
+                                        modals.modalApp = app
+                                    },
+                                    onFolderClick = { folder -> modals.openFolderId = folder.id },
+                                    onFolderLongClick = { folder -> modals.editingFolderId = folder.id },
+                                    onShortcutClick = { entry ->
+                                        if (!viewModel.launchHomeShortcut(entry)) {
+                                            context.showToast(
+                                                entry.disabledMessage ?: resources.getString(R.string.shortcut_unavailable)
+                                            )
+                                        }
+                                    },
+                                    onShortcutLongClick = { entry -> modals.modalShortcut = entry },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+
+                        HomeLayoutMode.FOLDERS -> {
+                            item(key = "home_folders_layout") {
+                                HomeFoldersLayout(
+                                    entries = homeEntries,
+                                    homePrefs = homePrefs,
+                                    notificationPreviews = notificationPreviews,
+                                    onAppClick = { app -> launchApp(app, false) },
+                                    onAppLongClick = { app ->
+                                        modals.modalFolderContextId = null
+                                        modals.modalApp = app
+                                    },
+                                    onFolderClick = { folder -> modals.openFolderId = folder.id },
+                                    onFolderLongClick = { folder -> modals.editingFolderId = folder.id },
+                                    onShortcutClick = { entry ->
+                                        if (!viewModel.launchHomeShortcut(entry)) {
+                                            context.showToast(
+                                                entry.disabledMessage ?: resources.getString(R.string.shortcut_unavailable)
+                                            )
+                                        }
+                                    },
+                                    onShortcutLongClick = { entry -> modals.modalShortcut = entry },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
                             }
                         }
                     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenLauncher</string>
+    <string name="app_name">Trellis</string>
     <bool name="language_supported">true</bool>
     <string name="search_placeholder">Cerca app</string>
     <string name="last_search_result">Ultimo risultato</string>

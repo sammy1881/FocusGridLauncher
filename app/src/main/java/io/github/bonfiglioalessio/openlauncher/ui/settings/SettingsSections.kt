@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bonfiglioalessio.openlauncher.R
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_TEXT_SCALE_PERCENT
 import io.github.bonfiglioalessio.openlauncher.data.model.MIN_TEXT_SCALE_PERCENT
 import io.github.bonfiglioalessio.openlauncher.data.model.WidgetCarouselHeight
@@ -552,7 +553,117 @@ internal fun HomeSettingsContent(
     onOpenNotifAccess: () -> Unit,
     onShowNotificationPreviewsChange: (Boolean) -> Unit,
     onOpenInlineNotificationsDialog: () -> Unit,
+    onHomeLayoutModeChange: (HomeLayoutMode) -> Unit,
+    onGridColumnsChange: (Int) -> Unit,
 ) {
+    SectionHeader(stringResource(R.string.settings_section_home_style))
+    Text(
+        text = stringResource(R.string.settings_home_layout_desc),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HomeLayoutMode.entries.forEach { mode ->
+            val selected = homePrefs.resolvedHomeLayoutMode == mode
+            Surface(
+                onClick = { onHomeLayoutModeChange(mode) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                border = if (selected) {
+                    null
+                } else {
+                    BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (mode) {
+                                HomeLayoutMode.LIST -> R.string.home_layout_list
+                                HomeLayoutMode.ICON_GRID -> R.string.home_layout_icon_grid
+                                HomeLayoutMode.FOLDERS -> R.string.home_layout_folders
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+    if (homePrefs.resolvedHomeLayoutMode != HomeLayoutMode.LIST) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.settings_grid_columns),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.settings_grid_columns_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            (HomeLayoutMode.MIN_GRID_COLUMNS..HomeLayoutMode.MAX_GRID_COLUMNS).forEach { columns ->
+                val selected = homePrefs.gridColumns == columns
+                Surface(
+                    onClick = { onGridColumnsChange(columns) },
+                    shape = CircleShape,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = columns.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
     SectionHeader(stringResource(R.string.settings_section_favorites))
     SettingsToggle(
         title = stringResource(R.string.settings_show_favorites_on_home),

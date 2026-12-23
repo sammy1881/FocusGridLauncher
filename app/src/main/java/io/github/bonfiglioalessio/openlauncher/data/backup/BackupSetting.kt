@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.Preferences
 import io.github.bonfiglioalessio.openlauncher.data.model.DrawerFoldersMode
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_AREA_TEXT_SP
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_TEXT_SCALE_PERCENT
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_WIDGET_CORNER_RADIUS_DP
@@ -64,6 +65,14 @@ sealed class BackupSetting(val name: String) {
             Flag(PrefsRepository.SEPARATE_TEXT_SIZES),
             Flag(PrefsRepository.SEARCH_CONTACTS),
             Flag(PrefsRepository.SHOW_CLOCK),
+            Flag(PrefsRepository.SHOW_AGENDA_HEADER),
+            Flag(PrefsRepository.SHOW_WEATHER_HEADER),
+            Flag(PrefsRepository.SHOW_FOCUS_DIGEST),
+            Flag(PrefsRepository.SHOW_FOCUS_PROFILES_BAR),
+            Number(
+                PrefsRepository.GRID_COLUMNS,
+                HomeLayoutMode.MIN_GRID_COLUMNS..HomeLayoutMode.MAX_GRID_COLUMNS,
+            ),
             Number(PrefsRepository.TEXT_SIZE_SCALE, MIN_TEXT_SCALE_PERCENT..MAX_TEXT_SCALE_PERCENT),
             Number(PrefsRepository.HOME_TEXT_SIZE_SP, MIN_AREA_TEXT_SP..MAX_AREA_TEXT_SP),
             Number(PrefsRepository.DRAWER_TEXT_SIZE_SP, MIN_AREA_TEXT_SP..MAX_AREA_TEXT_SP),
@@ -75,6 +84,9 @@ sealed class BackupSetting(val name: String) {
             ),
             Number(PrefsRepository.WIDGET_CORNER_RADIUS_DP, WIDGET_CORNER_RADIUS_AUTO..MAX_WIDGET_CORNER_RADIUS_DP),
             Choice(PrefsRepository.THEME_MODE) { id -> ThemeMode.entries.idOrNull(id) { it.id } },
+            Choice(PrefsRepository.HOME_LAYOUT_MODE) { id ->
+                HomeLayoutMode.entries.idOrNull(id) { it.id }
+            },
             Choice(PrefsRepository.CLOCK_STYLE) { id -> ClockStyle.entries.idOrNull(id) { it.id } },
             Choice(PrefsRepository.CLOCK_FORMAT) { id -> ClockFormat.entries.idOrNull(id) { it.id } },
             Choice(PrefsRepository.CLOCK_FONT_PRESET) { id ->

@@ -7,6 +7,7 @@ import io.github.bonfiglioalessio.openlauncher.data.model.FavoriteApp
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderPlacement
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderApp
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeFolder
+import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.TodoTask
 import io.github.bonfiglioalessio.openlauncher.data.model.decodeAppKeyValues
 import io.github.bonfiglioalessio.openlauncher.data.model.decodeCustomAppLabels
@@ -534,6 +535,36 @@ class LauncherBackupTest {
         )
         assertFalse(json.contains(PrefsRepository.HIDDEN_CALENDAR_IDS.name))
         assertFalse(RESTORED_PREF_KEYS.contains(PrefsRepository.HIDDEN_CALENDAR_IDS))
+    }
+
+
+    @Test
+    fun `home layout and foundation toggles round-trip through backup`() {
+        val prefs = mutablePreferencesOf(
+            PrefsRepository.HOME_LAYOUT_MODE to HomeLayoutMode.FOLDERS.id,
+            PrefsRepository.GRID_COLUMNS to 5,
+            PrefsRepository.SHOW_AGENDA_HEADER to true,
+            PrefsRepository.SHOW_WEATHER_HEADER to true,
+            PrefsRepository.SHOW_FOCUS_DIGEST to true,
+            PrefsRepository.SHOW_FOCUS_PROFILES_BAR to true,
+        )
+        val backup = roundTrip(
+            LauncherBackup(
+                appVersion = null,
+                language = null,
+                settings = exportSettings(prefs, oldPhone),
+                home = emptyList(),
+                todos = null,
+            ),
+        )
+        val plan = planRestore(backup, target(emptyList()))
+
+        assertEquals("folders", plan.prefValues[PrefsRepository.HOME_LAYOUT_MODE])
+        assertEquals(5, plan.prefValues[PrefsRepository.GRID_COLUMNS])
+        assertEquals(true, plan.prefValues[PrefsRepository.SHOW_AGENDA_HEADER])
+        assertEquals(true, plan.prefValues[PrefsRepository.SHOW_WEATHER_HEADER])
+        assertEquals(true, plan.prefValues[PrefsRepository.SHOW_FOCUS_DIGEST])
+        assertEquals(true, plan.prefValues[PrefsRepository.SHOW_FOCUS_PROFILES_BAR])
     }
 
 }

@@ -666,6 +666,12 @@ fun SettingsScreen(
                             onOpenInlineNotificationsDialog = {
                                 showInlineNotificationsDialog = true
                             },
+                            onHomeLayoutModeChange = { mode ->
+                                scope.launch { prefsRepository.setHomeLayoutMode(mode) }
+                            },
+                            onGridColumnsChange = { columns ->
+                                scope.launch { prefsRepository.setGridColumns(columns) }
+                            },
                         )
 
                         SettingsDestination.NAVIGATION_AND_SEARCH -> {

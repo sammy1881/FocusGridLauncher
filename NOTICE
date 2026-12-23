@@ -1,0 +1,13 @@
+Trellis Launcher
+Copyright (C) 2026 Trellis contributors
+
+This project is a GPL-3.0-licensed fork of OpenLauncher
+(https://github.com/bonfiglioalessio/openLauncher), which is itself based on
+yLauncher (https://github.com/ykatchou/ylauncher).
+
+Original OpenLauncher and yLauncher code and assets remain under the terms of
+the GNU General Public License v3.0 (see LICENSE). Modifications and Trellis
+additions are released under the same license.
+
+Trellis Launcher is an independent fork and is not affiliated with or
+endorsed by the OpenLauncher or yLauncher projects.

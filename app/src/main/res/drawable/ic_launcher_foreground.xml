@@ -5,53 +5,31 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Row 1 -->
+    <!-- FocusGrid mark: a calm 2x2 grid with one highlighted tile and a list line. -->
     <path
-        android:pathData="M35.5,40m-3.4,0a3.4,3.4,0,1,1,6.8,0a3.4,3.4,0,1,1,-6.8,0"
-        android:strokeWidth="2.1"
-        android:strokeColor="#E6FFFFFF"
+        android:pathData="M38,38 L48,38 L48,48 L38,48 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeWidth="0" />
+    <path
+        android:pathData="M60,38 L70,38 L70,48 L60,48 Z"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:strokeColor="#CCFFFFFF"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M43,40 L56,40"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeColor="#E6FFFFFF"
-        android:fillColor="#00000000" />
-
-    <!-- Row 2 (active highlight) -->
-    <path
-        android:pathData="M35.5,54m-3.4,0a3.4,3.4,0,1,1,6.8,0a3.4,3.4,0,1,1,-6.8,0"
-        android:strokeWidth="2.3"
-        android:strokeColor="#FFFFFFFF"
+        android:pathData="M38,60 L48,60 L48,70 L38,70 Z"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:strokeColor="#CCFFFFFF"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M43,54 L58.5,54"
-        android:strokeWidth="3.0"
-        android:strokeLineCap="round"
-        android:strokeColor="#FFFFFFFF"
-        android:fillColor="#00000000" />
-
-    <!-- Row 3 -->
+        android:pathData="M60,60 L70,60 L70,70 L60,70 Z"
+        android:fillColor="#FFFFC857"
+        android:strokeWidth="0" />
     <path
-        android:pathData="M35.5,68m-3.4,0a3.4,3.4,0,1,1,6.8,0a3.4,3.4,0,1,1,-6.8,0"
-        android:strokeWidth="2.1"
-        android:strokeColor="#BFFFFFFF"
-        android:fillColor="#00000000" />
-    <path
-        android:pathData="M43,68 L53.5,68"
-        android:strokeWidth="2.8"
-        android:strokeLineCap="round"
-        android:strokeColor="#BFFFFFFF"
-        android:fillColor="#00000000" />
-
-    <!-- Wave Alphabet Rail -->
-    <path
-        android:pathData="M75.5,33 C75.5,42.5 68.5,45.5 68.5,54 C68.5,62.5 75.5,65.5 75.5,75"
+        android:pathData="M36,81 L72,81"
         android:strokeWidth="2.6"
         android:strokeLineCap="round"
-        android:strokeColor="#E6FFFFFF"
+        android:strokeColor="#99FFFFFF"
         android:fillColor="#00000000" />
-    <path
-        android:pathData="M68.5,54m-3.4,0a3.4,3.4,0,1,1,6.8,0a3.4,3.4,0,1,1,-6.8,0"
-        android:fillColor="#FFFFFFFF" />
 </vector>

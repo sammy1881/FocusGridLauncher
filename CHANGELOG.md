@@ -8,7 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Added
+### Trellis fork migration (initial)
+
+- Forked from OpenLauncher under GPL-3.0; added `NOTICE` attribution and Trellis app identity (`applicationId = "io.github.sammy1881.trellis"`, label **Trellis**, new launcher icon).
+- Ported pure Trellis logic modules with JVM tests: `ProFeatures`, context trigger evaluator, schedule logic, weather code/mood mapping, focus timer, day summary, relative time, app classifier, and wallpaper/header theming maths.
+- Added `HomeLayoutMode` (List / Icon Grid / Folders) preference foundation, backup support, and a first pass of List / Icon Grid / Folders home rendering plus Settings selection.
+- Added Trellis strings and preferences scaffolding for agenda/weather/digest/profile bars (no behavior yet).
+
+### Upstream — Added
 
 - **Hide Clock & Clock Position** (#41): Added toggles inside `Settings → Appearance → Clock` (included in backups) to hide the Home clock/date header for an apps-only Home screen and adjust its vertical height when shown.
 - **Greek Localization** (#47): Added complete Greek (`values-el`) translation and registered `el` in `localeFilters` so it ships in release builds and appears in the in-app language picker.
