@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.bonfiglioalessio.openlauncher.R
+import io.github.bonfiglioalessio.openlauncher.trellis.notification.DigestSetupState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +35,8 @@ fun FocusDigestCard(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
+    onOpenFocusProfiles: () -> Unit = {},
+    onScanExisting: () -> Unit = {},
 ) {
     var showSheet by remember { mutableStateOf(false) }
     Card(modifier = modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -43,13 +46,66 @@ fun FocusDigestCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = accentColor ?: MaterialTheme.colorScheme.onSurface,
             )
-            Text(stringResource(R.string.focus_digest_today_count, state.todayCount), style = MaterialTheme.typography.bodySmall)
-            if (!state.hasNotificationAccess) {
-                Button(onClick = onEnableAccess) { Text(stringResource(R.string.focus_digest_enable_access)) }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { showSheet = true }) { Text(stringResource(R.string.focus_digest_open)) }
-                    TextButton(onClick = onClear, enabled = state.entries.isNotEmpty()) { Text(stringResource(R.string.focus_digest_clear)) }
+            Text(
+                stringResource(R.string.focus_digest_today_count, state.todayCount),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            when (state.setupState) {
+                DigestSetupState.ACCESS_MISSING -> {
+                    Text(
+                        stringResource(R.string.focus_digest_setup_access),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(onClick = onEnableAccess) { Text(stringResource(R.string.focus_digest_enable_access)) }
+                }
+                DigestSetupState.FILTERING_OFF -> {
+                    Text(
+                        stringResource(
+                            R.string.focus_digest_setup_filtering_off,
+                            state.activeProfileName ?: stringResource(R.string.home_profile_bar_description),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onOpenFocusProfiles) {
+                            Text(stringResource(R.string.focus_digest_open_focus_profiles))
+                        }
+                        TextButton(onClick = { showSheet = true }) {
+                            Text(stringResource(R.string.focus_digest_open))
+                        }
+                    }
+                }
+                DigestSetupState.WAITING_FOR_ELIGIBLE -> {
+                    Text(
+                        stringResource(R.string.focus_digest_waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        stringResource(R.string.focus_digest_excluded_categories),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onScanExisting) {
+                            Text(stringResource(R.string.focus_digest_scan_existing))
+                        }
+                        TextButton(onClick = { showSheet = true }) {
+                            Text(stringResource(R.string.focus_digest_open))
+                        }
+                    }
+                }
+                DigestSetupState.HAS_ENTRIES -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showSheet = true }) {
+                            Text(stringResource(R.string.focus_digest_open))
+                        }
+                        TextButton(onClick = onScanExisting) {
+                            Text(stringResource(R.string.focus_digest_scan_existing))
+                        }
+                        TextButton(onClick = onClear, enabled = state.entries.isNotEmpty()) {
+                            Text(stringResource(R.string.focus_digest_clear))
+                        }
+                    }
                 }
             }
         }

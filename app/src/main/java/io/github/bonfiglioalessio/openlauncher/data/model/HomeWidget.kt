@@ -127,3 +127,67 @@ fun buildCarouselSlots(
         activeWidgetIds.forEach { add(CarouselSlot.Widget(it)) }
     }
 }
+
+@Immutable
+data class WidgetPlacement(
+    val appWidgetId: Int,
+    val packageName: String,
+    val userSerialNumber: Long,
+    val row: Int = 0,
+    val columnSpan: Int = 2,
+    val heightDp: Int = 184,
+) {
+    fun toStored(): StoredHomeWidget = StoredHomeWidget(appWidgetId, packageName, userSerialNumber)
+    companion object {
+        const val FORMAT_VERSION = 2
+        fun fromStored(stored: StoredHomeWidget, index: Int): WidgetPlacement = WidgetPlacement(
+            stored.appWidgetId, stored.packageName, stored.userSerialNumber,
+            row = index, columnSpan = 2, heightDp = WidgetCarouselHeight.MEDIUM.heightDp,
+        )
+    }
+}
+
+fun parseWidgetPlacements(raw: String?): List<WidgetPlacement> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val seen = HashSet<Int>()
+    return raw.lineSequence().mapNotNull { token ->
+        val parts = token.trim().split('|')
+        if (parts.size != 7 || parts[0] != "v${WidgetPlacement.FORMAT_VERSION}") return@mapNotNull null
+        val id = parts[1].toIntOrNull() ?: return@mapNotNull null
+        val pkg = parts[2].trim()
+        val serial = parts[3].toLongOrNull() ?: return@mapNotNull null
+        val row = parts[4].toIntOrNull() ?: return@mapNotNull null
+        val span = parts[5].toIntOrNull() ?: return@mapNotNull null
+        val height = parts[6].toIntOrNull() ?: return@mapNotNull null
+        if (id <= 0 || pkg.isEmpty() || serial < 0 || row < 0 || span !in 1..2 || height <= 0) return@mapNotNull null
+        if (!seen.add(id)) return@mapNotNull null
+        WidgetPlacement(id, pkg, serial, row, span, height)
+    }.take(MAX_HOME_WIDGETS).toList()
+}
+
+fun serializeWidgetPlacements(placements: List<WidgetPlacement>): String =
+    placements.asSequence()
+        .filter { it.appWidgetId > 0 && it.packageName.isNotBlank() && it.userSerialNumber >= 0L }
+        .distinctBy { it.appWidgetId }.take(MAX_HOME_WIDGETS)
+        .joinToString("\n") { "v${WidgetPlacement.FORMAT_VERSION}|${it.appWidgetId}|${it.packageName}|${it.userSerialNumber}|${it.row}|${it.columnSpan}|${it.heightDp}" }
+
+fun migrateLegacyWidgets(stored: List<StoredHomeWidget>): List<WidgetPlacement> =
+    stored.take(MAX_HOME_WIDGETS).mapIndexed { index, s -> WidgetPlacement.fromStored(s, index) }
+
+/** Row layout: two columnSpan=1 widgets share a row when both fit; span=2 takes full width. */
+fun layoutWidgetRows(placements: List<WidgetPlacement>, columns: Int = 2): List<List<WidgetPlacement>> {
+    val rows = mutableListOf<MutableList<WidgetPlacement>>()
+    for (p in placements.sortedBy { it.row }) {
+        val span = p.columnSpan.coerceIn(1, columns)
+        val last = rows.lastOrNull()
+        if (last != null && span == 1 && last.sumOf { it.columnSpan.coerceIn(1, columns) } < columns) {
+            last.add(p)
+        } else {
+            rows.add(mutableListOf(p))
+        }
+    }
+    return rows
+}
+
+fun WidgetPlacement.clampedHeight(minHeightDp: Int, maxHeightDp: Int = 372): WidgetPlacement =
+    copy(heightDp = heightDp.coerceIn(minHeightDp.coerceAtLeast(1), maxHeightDp.coerceAtLeast(minHeightDp.coerceAtLeast(1))))

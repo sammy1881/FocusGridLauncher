@@ -32,13 +32,22 @@ import io.github.bonfiglioalessio.openlauncher.data.model.QuickChip
 import io.github.bonfiglioalessio.openlauncher.data.model.StoredHomeWidget
 import io.github.bonfiglioalessio.openlauncher.data.model.WidgetCarouselHeight
 import io.github.bonfiglioalessio.openlauncher.data.model.parseQuickChips
+import io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement
+import io.github.bonfiglioalessio.openlauncher.data.model.migrateLegacyWidgets
 import io.github.bonfiglioalessio.openlauncher.data.model.parseStoredHomeWidgets
+import io.github.bonfiglioalessio.openlauncher.data.model.parseWidgetPlacements
+import io.github.bonfiglioalessio.openlauncher.data.model.serializeWidgetPlacements
 import io.github.bonfiglioalessio.openlauncher.data.model.serializeQuickChips
 import io.github.bonfiglioalessio.openlauncher.data.model.serializeStoredHomeWidgets
 import io.github.bonfiglioalessio.openlauncher.data.model.DrawerFoldersMode
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.AgentPrefs
+import io.github.bonfiglioalessio.openlauncher.data.model.parseAgentKeyList
+import io.github.bonfiglioalessio.openlauncher.data.model.parseAgentSourceList
+import io.github.bonfiglioalessio.openlauncher.data.model.serializeAgentKeyList
+import io.github.bonfiglioalessio.openlauncher.data.model.serializeAgentSourceList
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.util.AppFontPreset
 import io.github.bonfiglioalessio.openlauncher.util.BottomBarMode
@@ -119,6 +128,10 @@ data class HomePrefs(
     /** How a folder opens when tapped: bottom sheet or centered popup window. */
     val folderOpenStyle: String = FolderOpenStyle.BOTTOM_SHEET.id,
     val homeWidgets: List<StoredHomeWidget> = emptyList(),
+    val widgetPlacements: List<WidgetPlacement> = emptyList(),
+    val selectedWallpaperId: String? = null,
+    val iconStyle: String = "ORIGINAL",
+    val iconAccentMode: String = "wallpaper",
     val widgetCarouselHeight: String = WidgetCarouselHeight.MEDIUM.id,
     val widgetMonochromeTheme: Boolean = true,
     val widgetCornerRadiusDp: Int = WIDGET_CORNER_RADIUS_AUTO,
@@ -244,6 +257,10 @@ class PrefsRepository internal constructor(
         val FOLDER_ICON_STYLE = stringPreferencesKey("folder_icon_style")
         val FOLDER_OPEN_STYLE = stringPreferencesKey("folder_open_style")
         val HOME_WIDGETS_RAW = stringPreferencesKey("home_widgets_raw")
+        val WIDGET_PLACEMENTS_RAW = stringPreferencesKey("widget_placements_raw")
+        val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
+        val ICON_STYLE = stringPreferencesKey("icon_style")
+        val ICON_ACCENT_MODE = stringPreferencesKey("icon_accent_mode")
         val WIDGET_CAROUSEL_HEIGHT = stringPreferencesKey("widget_carousel_height")
         val WIDGET_MONOCHROME_THEME = booleanPreferencesKey("widget_monochrome_theme")
         val WIDGET_CORNER_RADIUS_DP = intPreferencesKey("widget_corner_radius_dp")
@@ -257,6 +274,11 @@ class PrefsRepository internal constructor(
         val ACTIVE_FOCUS_PROFILE_ID = intPreferencesKey("active_focus_profile_id")
         val DEV_PRO_UNLOCK = booleanPreferencesKey("dev_pro_unlock")
         val HEADER_STYLE = stringPreferencesKey("header_style")
+        val AGENT_NOTIFICATION_SOURCES = stringPreferencesKey("agent_notification_sources")
+        val AGENT_COMPANION_ENABLED = booleanPreferencesKey("agent_companion_enabled")
+        val AGENT_PINNED_AGENTS = stringPreferencesKey("agent_pinned_agents")
+        val AGENT_HIDDEN_AGENTS = stringPreferencesKey("agent_hidden_agents")
+        val SHOW_AGENTS_ON_HOME = booleanPreferencesKey("show_agents_on_home")
     }
 
     /** Apps hidden from the drawer (A–Z, Work, recent installs); search shows them only on an exact full-name match. */
@@ -361,6 +383,12 @@ class PrefsRepository internal constructor(
             folderIconStyle = FolderIconStyle.fromId(p[FOLDER_ICON_STYLE]).id,
             folderOpenStyle = FolderOpenStyle.fromId(p[FOLDER_OPEN_STYLE]).id,
             homeWidgets = parseStoredHomeWidgets(p[HOME_WIDGETS_RAW]),
+            widgetPlacements = parseWidgetPlacements(p[WIDGET_PLACEMENTS_RAW]).ifEmpty {
+                migrateLegacyWidgets(parseStoredHomeWidgets(p[HOME_WIDGETS_RAW]))
+            },
+            selectedWallpaperId = p[SELECTED_WALLPAPER_ID]?.takeIf { it.isNotBlank() },
+            iconStyle = p[ICON_STYLE] ?: "ORIGINAL",
+            iconAccentMode = p[ICON_ACCENT_MODE] ?: "wallpaper",
             widgetCarouselHeight = WidgetCarouselHeight.fromId(p[WIDGET_CAROUSEL_HEIGHT]).id,
             widgetMonochromeTheme = p[WIDGET_MONOCHROME_THEME] ?: true,
             widgetCornerRadiusDp = p[WIDGET_CORNER_RADIUS_DP]?.let(::clampWidgetCornerRadiusDp)
@@ -379,6 +407,59 @@ class PrefsRepository internal constructor(
     }.distinctUntilChanged()
 
     val devProUnlock: Flow<Boolean> = dataStore.data.map { it[DEV_PRO_UNLOCK] ?: false }.distinctUntilChanged()
+
+    val agentPrefs: Flow<AgentPrefs> = dataStore.data.map { p ->
+        AgentPrefs(
+            notificationSources = parseAgentSourceList(p[AGENT_NOTIFICATION_SOURCES]),
+            companionEnabled = p[AGENT_COMPANION_ENABLED] ?: false,
+            pinnedAgents = parseAgentKeyList(p[AGENT_PINNED_AGENTS]),
+            hiddenAgents = parseAgentKeyList(p[AGENT_HIDDEN_AGENTS]),
+            showAgentsOnHome = p[SHOW_AGENTS_ON_HOME] ?: true,
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setAgentNotificationSource(packageName: String, enabled: Boolean) {
+        val clean = packageName.trim()
+        if (parseAgentSourceList(clean).size != 1) return
+        dataStore.edit { prefs ->
+            val current = parseAgentSourceList(prefs[AGENT_NOTIFICATION_SOURCES])
+            val updated = if (enabled) current + clean else current - clean
+            val serialized = serializeAgentSourceList(updated)
+            if (serialized.isEmpty()) prefs.remove(AGENT_NOTIFICATION_SOURCES)
+            else prefs[AGENT_NOTIFICATION_SOURCES] = serialized
+        }
+    }
+
+    suspend fun setAgentCompanionEnabled(enabled: Boolean) {
+        dataStore.edit { it[AGENT_COMPANION_ENABLED] = enabled }
+    }
+
+    suspend fun setAgentPinned(agentKey: String, pinned: Boolean) {
+        updateAgentKeySet(AGENT_PINNED_AGENTS, agentKey, pinned)
+    }
+
+    suspend fun setAgentHidden(agentKey: String, hidden: Boolean) {
+        updateAgentKeySet(AGENT_HIDDEN_AGENTS, agentKey, hidden)
+    }
+
+    private suspend fun updateAgentKeySet(
+        key: Preferences.Key<String>,
+        agentKey: String,
+        include: Boolean,
+    ) {
+        val clean = agentKey.trim()
+        if (parseAgentKeyList(clean).size != 1) return
+        dataStore.edit { prefs ->
+            val current = parseAgentKeyList(prefs[key])
+            val updated = if (include) current + clean else current - clean
+            val serialized = serializeAgentKeyList(updated)
+            if (serialized.isEmpty()) prefs.remove(key) else prefs[key] = serialized
+        }
+    }
+
+    suspend fun setShowAgentsOnHome(show: Boolean) {
+        dataStore.edit { it[SHOW_AGENTS_ON_HOME] = show }
+    }
 
     suspend fun setDevProUnlock(enabled: Boolean) {
         dataStore.edit { it[DEV_PRO_UNLOCK] = enabled }
@@ -742,6 +823,27 @@ class PrefsRepository internal constructor(
 
     suspend fun setWidgetCornerRadiusDp(radiusDp: Int) {
         dataStore.edit { it[WIDGET_CORNER_RADIUS_DP] = clampWidgetCornerRadiusDp(radiusDp) }
+    }
+
+    suspend fun setHomeWidgetPlacements(placements: List<WidgetPlacement>) {
+        dataStore.edit { prefs ->
+            val serialized = serializeWidgetPlacements(placements)
+            if (serialized.isEmpty()) prefs.remove(WIDGET_PLACEMENTS_RAW) else prefs[WIDGET_PLACEMENTS_RAW] = serialized
+        }
+    }
+
+    suspend fun setSelectedWallpaperId(id: String?) {
+        dataStore.edit { prefs ->
+            if (id.isNullOrBlank()) prefs.remove(SELECTED_WALLPAPER_ID) else prefs[SELECTED_WALLPAPER_ID] = id
+        }
+    }
+
+    suspend fun setIconStyle(style: io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle) {
+        dataStore.edit { it[ICON_STYLE] = style.name }
+    }
+
+    suspend fun setIconAccentMode(mode: io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) {
+        dataStore.edit { it[ICON_ACCENT_MODE] = mode.id }
     }
 
     suspend fun setHomeLayoutMode(mode: HomeLayoutMode) {

@@ -76,6 +76,7 @@ import io.github.bonfiglioalessio.openlauncher.ui.components.LocalIconPackKey
 import io.github.bonfiglioalessio.openlauncher.ui.components.NiagaraBottomSheet
 import io.github.bonfiglioalessio.openlauncher.ui.home.EditFavoritesSheet
 import io.github.bonfiglioalessio.openlauncher.ui.home.EditQuickChipsSheet
+import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentViewModel
 import io.github.bonfiglioalessio.openlauncher.ui.home.EditWidgetsSheet
 import io.github.bonfiglioalessio.openlauncher.ui.theme.LocalHomeDarkText
 import io.github.bonfiglioalessio.openlauncher.ui.theme.LocalSheetColors
@@ -116,6 +117,7 @@ private enum class SettingsDestination(val depth: Int) {
     CONTEXT_TRIGGERS(1),
     NAVIGATION_AND_SEARCH(1),
     SYSTEM_AND_BACKUP(1),
+    AGENTS(1),
 }
 
 @Composable
@@ -146,6 +148,11 @@ fun SettingsScreen(
     val appList by viewModel.appList.collectAsStateWithLifecycle()
     val hiddenApps by viewModel.hiddenApps.collectAsStateWithLifecycle()
     val calendars by viewModel.calendars.collectAsStateWithLifecycle()
+    val agentViewModel: AgentViewModel = hiltViewModel()
+    val agentPrefs by agentViewModel.prefs.collectAsStateWithLifecycle()
+    val agentAvailability by agentViewModel.availability.collectAsStateWithLifecycle()
+    val agentModelStatus by agentViewModel.companionModelStatus.collectAsStateWithLifecycle()
+    val agentGuidance by agentViewModel.companionSetupGuidance.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var selectedCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
@@ -571,6 +578,7 @@ fun SettingsScreen(
                 selectedCategory == SettingsCategory.CONTEXT_TRIGGERS -> SettingsDestination.CONTEXT_TRIGGERS
                 selectedCategory == SettingsCategory.NAVIGATION_AND_SEARCH -> SettingsDestination.NAVIGATION_AND_SEARCH
                 selectedCategory == SettingsCategory.SYSTEM_AND_BACKUP -> SettingsDestination.SYSTEM_AND_BACKUP
+                selectedCategory == SettingsCategory.AGENTS -> SettingsDestination.AGENTS
                 else -> SettingsDestination.HUB
             }
             SettingsTopBar(
@@ -687,6 +695,22 @@ fun SettingsScreen(
                             onHideNavBarChange = { enabled ->
                                 scope.launch { prefsRepository.setHideNavBar(enabled) }
                             },
+                            onSelectWallpaper = { id ->
+                                scope.launch {
+                                    prefsRepository.setSelectedWallpaperId(id)
+                                    val wallpaper = io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInWallpaperCatalog.find(id)
+                                    if (wallpaper != null) {
+                                        runCatching {
+                                            val bitmap = android.graphics.BitmapFactory.decodeResource(resources, wallpaper.drawableRes)
+                                            if (bitmap != null) {
+                                                android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onSelectIconStyle = { style -> scope.launch { prefsRepository.setIconStyle(style) } },
+                            onSelectIconAccent = { mode -> scope.launch { prefsRepository.setIconAccentMode(mode) } },
                         )
 
                         SettingsDestination.HOME -> HomeSettingsContent(
@@ -882,6 +906,18 @@ fun SettingsScreen(
                             },
                             onOpenDefaultLauncher = { context.openDefaultLauncherSettings() },
                             onOpenLanguageDialog = { showLanguageDialog = true },
+                        )
+
+                        SettingsDestination.AGENTS -> AgentsSettingsContent(
+                            agentPrefs = agentPrefs,
+                            availability = agentAvailability,
+                            companionModelStatus = agentModelStatus,
+                            companionGuidance = agentGuidance,
+                            installedApps = appList,
+                            onShowAgentsOnHomeChange = agentViewModel::setShowAgentsOnHome,
+                            onNotificationSourceChange = agentViewModel::setNotificationSource,
+                            onCompanionEnabledChange = agentViewModel::setCompanionEnabled,
+                            onOpenNotifAccess = { MediaNotificationListener.openSettings(context) },
                         )
 
                         SettingsDestination.CLOCK -> Unit
@@ -1314,7 +1350,7 @@ fun SettingsScreen(
         FocusProfileEditDialog(
             profile = editingProfile,
             onDismiss = { showProfileEditor = false },
-            onSave = { name, accentHex, dimAmount, filterNotifications ->
+            onSave = { name, accentHex, dimAmount, filterNotifications, mappedProfileSerial ->
                 val existing = editingProfile
                 val profile = if (existing == null) {
                     FocusProfileEntity(
@@ -1322,6 +1358,7 @@ fun SettingsScreen(
                         accentHex = accentHex,
                         dimAmount = dimAmount,
                         filterNotifications = filterNotifications,
+                        mappedProfileSerial = mappedProfileSerial,
                     )
                 } else {
                     existing.copy(
@@ -1329,6 +1366,7 @@ fun SettingsScreen(
                         accentHex = accentHex,
                         dimAmount = dimAmount,
                         filterNotifications = filterNotifications,
+                        mappedProfileSerial = mappedProfileSerial,
                     )
                 }
                 viewModel.saveFocusProfile(profile)

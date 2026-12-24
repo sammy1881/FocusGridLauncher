@@ -34,6 +34,11 @@ object ProFeatures {
     /** Full digest history is Pro; free users see the latest [FREE_DIGEST_HISTORY_LIMIT]. */
     fun canUseFullNotificationDigest(isPro: Boolean): Boolean = isPro
 
+    /** Agent surface is free (mandatory release feature). */
+    fun canUseAgents(isPro: Boolean): Boolean = true
+
+    fun canUseWorkProfileMapping(isPro: Boolean): Boolean = true
+
     /** Free users can browse only the most recent [limit] digest entries. */
     fun <T> visibleDigestItems(
         isPro: Boolean,

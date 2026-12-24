@@ -110,6 +110,8 @@ import io.github.bonfiglioalessio.openlauncher.data.model.aggregateFolderNotific
 import io.github.bonfiglioalessio.openlauncher.data.notification.HubNotificationItem
 import io.github.bonfiglioalessio.openlauncher.data.notification.NotificationPreviewStore
 import io.github.bonfiglioalessio.openlauncher.service.ScreenLockAccessibilityService
+import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentCardsSection
+import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentViewModel
 import io.github.bonfiglioalessio.openlauncher.ui.components.ClockBatteryHeader
 import io.github.bonfiglioalessio.openlauncher.ui.components.ExpandableAppRow
 import io.github.bonfiglioalessio.openlauncher.ui.components.FolderRow
@@ -118,6 +120,7 @@ import io.github.bonfiglioalessio.openlauncher.ui.components.HomeGlanceSection
 import io.github.bonfiglioalessio.openlauncher.ui.components.HomeSearchBar
 import io.github.bonfiglioalessio.openlauncher.ui.components.HomeShortcutRow
 import io.github.bonfiglioalessio.openlauncher.ui.components.HomeWidgetCarousel
+import io.github.bonfiglioalessio.openlauncher.ui.components.WidgetPlacementGrid
 import io.github.bonfiglioalessio.openlauncher.ui.components.InlineNotificationActions
 import io.github.bonfiglioalessio.openlauncher.ui.components.LocalIconGeneration
 import io.github.bonfiglioalessio.openlauncher.ui.components.LocalIconPackKey
@@ -177,6 +180,9 @@ fun HomeScreen(
     val context = LocalContext.current
     val digestViewModel: FocusDigestViewModel = hiltViewModel()
     val digestState by digestViewModel.state.collectAsStateWithLifecycle()
+    val agentViewModel: AgentViewModel = hiltViewModel()
+    val agentPrefs by agentViewModel.prefs.collectAsStateWithLifecycle()
+    val agentCards = agentViewModel.cards()
     var isCalendarGranted by remember {
         mutableStateOf(
             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -247,6 +253,10 @@ fun HomeScreen(
         isAlphabetBrowse = uiMode is HomeUiMode.AlphabetBrowse,
         activeScrubSide = activeScrubSide,
     )
+
+    LaunchedEffect(homePrefs.iconStyle, homePrefs.iconAccentMode) {
+        AppIconCache.iconStyleKey = "${homePrefs.iconStyle.lowercase()}|${homePrefs.iconAccentMode}"
+    }
 
     LaunchedEffect(homePrefs.iconPackPackage) {
         val requested = homePrefs.iconPackPackage?.trim()?.takeIf { it.isNotEmpty() }
@@ -897,7 +907,17 @@ fun HomeScreen(
                             if (homePrefs.showClock) {
                                 Spacer(modifier = Modifier.height(14.dp))
                             }
-                            HomeWidgetCarousel(
+                            if (homePrefs.widgetPlacements.isNotEmpty() && resolvedHomeWidgets.isNotEmpty()) {
+                                WidgetPlacementGrid(
+                                    placements = homePrefs.widgetPlacements,
+                                    widgets = resolvedHomeWidgets,
+                                    hostManager = hostManager,
+                                    monochromeTheme = homePrefs.widgetMonochromeTheme,
+                                    cornerRadiusDp = homePrefs.widgetCornerRadiusDp,
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                            } else {
+                                HomeWidgetCarousel(
                                 hasGlanceContent = hasGlanceContent,
                                 glanceContent = {
                                     HomeGlanceSection(
@@ -928,7 +948,8 @@ fun HomeScreen(
                                 onOpenWidgetManager = { modals.showEditWidgets = true },
                                 onBoundsChanged = { carouselBoundsHolder.rect = it },
                                 dotsContentDescription = stringResource(R.string.edit_widgets_carousel_dots_cd),
-                            )
+                                )
+                            }
                             Spacer(modifier = Modifier.height(14.dp))
                         }
                     }
@@ -1001,7 +1022,7 @@ fun HomeScreen(
                             },
                             profileBar = if (showProfileBar) {
                                 {
-                                    HomeProfileBar(
+                                    ProfileIndicators(
                                         profiles = visibleFocusProfiles,
                                         activeProfileId = activeFocusProfile?.id
                                             ?: visibleFocusProfiles.first().id,
@@ -1028,11 +1049,32 @@ fun HomeScreen(
                                         accentColor = activeFocusProfile?.let {
                                             focusAccentColor(it.accentHex)
                                         },
+                                        onOpenFocusProfiles = onNavigateToSettings,
+                                        onScanExisting = {
+                                            if (!digestViewModel.scanExisting()) {
+                                                context.showToast(resources.getString(R.string.focus_digest_scan_unavailable))
+                                            }
+                                        },
                                     )
                                 }
                             } else {
                                 null
                             },
+                        )
+                    }
+                }
+
+                if (agentPrefs.showAgentsOnHome && agentCards.isNotEmpty()) {
+                    item(key = "home_agents") {
+                        AgentCardsSection(
+                            cards = agentCards,
+                            onPin = agentViewModel::setPinned,
+                            onHide = agentViewModel::setHidden,
+                            onToggleExpanded = agentViewModel::toggleExpanded,
+                            onOpen = agentViewModel::open,
+                            onCancel = agentViewModel::cancel,
+                            onSendReply = agentViewModel::sendReply,
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                     }
                 }

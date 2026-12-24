@@ -56,7 +56,9 @@ import io.github.bonfiglioalessio.openlauncher.ui.theme.LocalOverlayText
 import io.github.bonfiglioalessio.openlauncher.data.model.CarouselSlot
 import io.github.bonfiglioalessio.openlauncher.data.model.WIDGET_CORNER_RADIUS_AUTO
 import io.github.bonfiglioalessio.openlauncher.data.model.WidgetCarouselHeight
+import io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement
 import io.github.bonfiglioalessio.openlauncher.data.model.buildCarouselSlots
+import io.github.bonfiglioalessio.openlauncher.data.model.layoutWidgetRows
 import io.github.bonfiglioalessio.openlauncher.data.widget.HomeWidgetHostManager
 import io.github.bonfiglioalessio.openlauncher.data.widget.OpenLauncherAppWidgetHostView
 import io.github.bonfiglioalessio.openlauncher.ui.home.ResolvedHomeWidget
@@ -290,6 +292,57 @@ fun HomeWidgetCarousel(
                                 LocalOverlayText.current.text.copy(alpha = if (isCurrent) 0.90f else 0.28f),
                             ),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WidgetPlacementGrid(
+    placements: List<WidgetPlacement>,
+    widgets: List<ResolvedHomeWidget>,
+    hostManager: HomeWidgetHostManager,
+    monochromeTheme: Boolean = true,
+    cornerRadiusDp: Int = WIDGET_CORNER_RADIUS_AUTO,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val byId = remember(widgets) { widgets.associateBy { it.stored.appWidgetId } }
+    val rows = remember(placements) { layoutWidgetRows(placements) }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        rows.forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { placement ->
+                    val resolved = byId[placement.appWidgetId]
+                    if (resolved != null) {
+                        Box(
+                            modifier = Modifier
+                                .weight(if (placement.columnSpan >= 2) 1f else 0.5f)
+                                .height(placement.heightDp.dp),
+                        ) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    FrameLayout(ctx).also { container ->
+                                        val hostView = hostManager.getOrCreateHostView(resolved.stored.appWidgetId, resolved.info, detachFromExistingParent = false)
+                                        hostManager.attachHostViewToContainer(container, hostView)
+                                        hostManager.applyHostViewTheme(hostView, monochromeTheme)
+                                        hostManager.applyHostViewCornerRadius(hostView, cornerRadiusDp)
+                                    }
+                                },
+                                update = { container ->
+                                    val hostView = hostManager.getOrCreateHostView(resolved.stored.appWidgetId, resolved.info, detachFromExistingParent = false)
+                                    hostManager.attachHostViewToContainer(container, hostView)
+                                    hostManager.applyHostViewTheme(hostView, monochromeTheme)
+                                    hostManager.applyHostViewCornerRadius(hostView, cornerRadiusDp)
+                                    val wDp = with(density) { container.width.toDp().value.roundToInt() }
+                                    if (wDp > 0) hostManager.updateHostViewSize(hostView, wDp, placement.heightDp)
+                                },
+                                onRelease = { container -> hostManager.detachHostViewFromContainer(container) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
                 }
             }
         }

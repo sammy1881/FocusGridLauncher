@@ -24,7 +24,8 @@ import io.github.bonfiglioalessio.openlauncher.R
 import io.github.bonfiglioalessio.openlauncher.data.notification.buildNotificationPreviews
 import io.github.bonfiglioalessio.openlauncher.util.AppLocale
 import io.github.bonfiglioalessio.openlauncher.util.sendPendingIntent
-import io.github.bonfiglioalessio.openlauncher.trellis.notification.NotificationFilterPolicy
+import io.github.bonfiglioalessio.openlauncher.trellis.notification.DigestIntakePolicy
+import io.github.bonfiglioalessio.openlauncher.trellis.notification.DigestNotificationDescriptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,6 +82,8 @@ class MediaNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        activeInstance = this
+        runCatching { connectionObserver?.invoke(true) }
         NotificationPreviewStore.registerRefreshHook { scheduleSync(immediate = true) }
         NotificationPreviewStore.registerDismissHook { key ->
             runCatching { cancelNotification(key) }
@@ -94,13 +97,17 @@ class MediaNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        sbn?.let(::handleDigest)
+        sbn?.let { posted ->
+            runCatching { notificationObserver?.invoke(posted) }
+            handleDigest(posted)
+        }
         if (NotificationPreviewStore.shouldSyncLive && sbn?.packageName != packageName) {
             scheduleSync(immediate = false)
         }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        sbn?.let { removed -> runCatching { notificationRemovedObserver?.invoke(removed) } }
         if (NotificationPreviewStore.shouldSyncLive && sbn?.packageName != packageName) {
             scheduleSync(immediate = false)
         }
@@ -108,6 +115,8 @@ class MediaNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        if (activeInstance === this) activeInstance = null
+        runCatching { connectionObserver?.invoke(false) }
         syncHandler.removeCallbacks(syncRunnable)
         appLabelCache.clear()
         localizedResourcesCache = null
@@ -118,6 +127,7 @@ class MediaNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         digestScope.cancel()
         syncHandler.removeCallbacks(syncRunnable)
         appLabelCache.clear()
@@ -136,35 +146,91 @@ class MediaNotificationListener : NotificationListenerService() {
             runCatching {
                 val isPro = entitlementRepository.isPro.value
                 val profile = profileRepository.resolveActiveProfile(isPro) ?: return@runCatching
-                val filtering = NotificationFilterPolicy.shouldFilter(
+                val descriptor = descriptorFor(sbn, notification)
+                val decision = DigestIntakePolicy.decide(
+                    hasAccess = true,
                     profileFilteringEnabled = profile.filterNotifications,
-                    isOwnNotification = sbn.packageName == packageName,
-                    isOngoing = notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
-                    isForegroundService = notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
-                    isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
-                    category = notification.category,
+                    notification = descriptor,
+                    isAgentSource = isAgentSource(sbn.packageName),
                 )
-                if (!filtering) return@runCatching
-                val extras = notification.extras
-                val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-                val text = (extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                    ?: extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-                val appLabel = resolveAppLabel(sbn.packageName)
-                digestRepository.record(
-                    DigestNotificationEntity(
-                        notificationKey = sbn.key,
-                        packageName = sbn.packageName,
-                        appLabel = appLabel,
-                        title = title,
-                        text = text,
-                        postedAt = sbn.postTime,
-                        profileId = profile.id,
-                    ),
-                    isPro = isPro,
-                )
+                if (!decision.eligible) return@runCatching
+                val stored = runCatching { recordDigest(sbn, notification, profile.id, isPro) }.isSuccess
+                if (DigestIntakePolicy.shouldCancelAfterStore(decision, stored)) {
+                    runCatching { cancelNotification(sbn.key) }
+                }
+            }
+        }
+    }
+
+    /** Opt-in scan of notifications already in the shade; deduplicates and respects exemptions. */
+    private suspend fun scanExistingForDigest(): Boolean {
+        val isPro = entitlementRepository.isPro.value
+        val profile = profileRepository.resolveActiveProfile(isPro) ?: return false
+        if (!profile.filterNotifications) return false
+        val active = runCatching { activeNotifications }.getOrNull()?.toList().orEmpty()
+        val byKey = active.filter { it.notification != null }.associateBy { it.key }
+        val descriptors = active.mapNotNull { sbn ->
+            sbn.notification?.let { descriptorFor(sbn, it) }
+        }
+        val existingKeys = runCatching { digestRepository.storedKeys() }.getOrDefault(emptySet())
+        val agentPackages = active.map { it.packageName }.filter(::isAgentSource).toSet()
+        val candidates = DigestIntakePolicy.scanCandidates(
+            notifications = descriptors,
+            hasAccess = true,
+            profileFilteringEnabled = true,
+            existingKeys = existingKeys,
+            agentPackages = agentPackages,
+        )
+        if (candidates.isEmpty()) return true
+        var anyStored = false
+        for (candidate in candidates) {
+            val sbn = byKey[candidate.notificationKey] ?: continue
+            val notification = sbn.notification ?: continue
+            val stored = runCatching { recordDigest(sbn, notification, profile.id, isPro) }.isSuccess
+            if (stored) {
+                anyStored = true
                 runCatching { cancelNotification(sbn.key) }
             }
         }
+        return anyStored || candidates.isNotEmpty()
+    }
+
+    private fun descriptorFor(sbn: StatusBarNotification, notification: Notification): DigestNotificationDescriptor =
+        DigestNotificationDescriptor(
+            notificationKey = sbn.key.orEmpty(),
+            packageName = sbn.packageName,
+            isOwnNotification = sbn.packageName == packageName,
+            isOngoing = notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
+            isForegroundService = notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
+            isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            category = notification.category,
+        )
+
+    private fun isAgentSource(pkg: String): Boolean = runCatching { agentSourceLookup(pkg) }.getOrDefault(false)
+
+    private suspend fun recordDigest(
+        sbn: StatusBarNotification,
+        notification: Notification,
+        profileId: Int,
+        isPro: Boolean,
+    ) {
+        val extras = notification.extras
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val text = (extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+        val appLabel = resolveAppLabel(sbn.packageName)
+        digestRepository.record(
+            DigestNotificationEntity(
+                notificationKey = sbn.key,
+                packageName = sbn.packageName,
+                appLabel = appLabel,
+                title = title,
+                text = text,
+                postedAt = sbn.postTime,
+                profileId = profileId,
+            ),
+            isPro = isPro,
+        )
     }
 
     private fun openNotification(context: Context, key: String): Boolean {
@@ -246,6 +312,34 @@ class MediaNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val SYNC_DEBOUNCE_MS = 150L
+
+        @Volatile
+        private var activeInstance: MediaNotificationListener? = null
+
+        /** Set by AgentRepository so opted-in agent notification sources skip digest filtering. */
+        @Volatile
+        var agentSourceLookup: (String) -> Boolean = { false }
+
+        /** Set by AgentRepository to observe selected agent notifications (never persisted). */
+        @Volatile
+        var notificationObserver: ((StatusBarNotification) -> Unit)? = null
+
+        /** Set by AgentRepository to remove snapshots when a notification is dismissed. */
+        @Volatile
+        var notificationRemovedObserver: ((StatusBarNotification) -> Unit)? = null
+
+        /** Set by AgentRepository to learn listener lifecycle for source availability. */
+        @Volatile
+        var connectionObserver: ((Boolean) -> Unit)? = null
+
+        fun isConnected(): Boolean = activeInstance != null
+
+        /** Requests an explicit opt-in scan of currently posted notifications. */
+        fun requestDigestScan(): Boolean {
+            val instance = activeInstance ?: return false
+            instance.digestScope.launch { runCatching { instance.scanExistingForDigest() } }
+            return true
+        }
 
         fun componentName(context: Context): ComponentName =
             ComponentName(context, MediaNotificationListener::class.java)

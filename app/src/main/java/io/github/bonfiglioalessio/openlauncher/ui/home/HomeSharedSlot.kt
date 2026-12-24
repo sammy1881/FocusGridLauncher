@@ -17,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +37,7 @@ import io.github.bonfiglioalessio.openlauncher.R
 import io.github.bonfiglioalessio.openlauncher.data.model.FocusProfileEntity
 import io.github.bonfiglioalessio.openlauncher.trellis.agenda.AgendaHeaderState
 import io.github.bonfiglioalessio.openlauncher.trellis.model.FocusProfilePolicy
+import io.github.bonfiglioalessio.openlauncher.trellis.model.ProfileIndicatorLayout
 
 /**
  * Shared top slot used by all Home layout modes: header, profile bar and Focus digest.
@@ -161,5 +166,66 @@ fun HomeProfileBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ProfileIndicators(
+    profiles: List<FocusProfileEntity>,
+    activeProfileId: Int?,
+    onSelectProfile: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (profiles.isEmpty()) return
+    var showSelector by remember { mutableStateOf(false) }
+    val activeId = activeProfileId ?: profiles.first().id
+    val visible = profiles.take(ProfileIndicatorLayout.MAX_INLINE)
+    val barDescription = stringResource(R.string.home_profile_bar_description)
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = barDescription
+        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        visible.forEach { profile ->
+            val accent = focusAccentColor(profile.accentHex)
+            val selected = profile.id == activeId
+            Surface(
+                onClick = { onSelectProfile(profile.id) },
+                shape = CircleShape,
+                color = if (selected) accent.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.24f),
+                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else Color.White.copy(alpha = 0.22f)),
+                modifier = Modifier.size(ProfileIndicatorLayout.MIN_TOUCH_DP.dp).semantics {
+                    contentDescription = ProfileIndicatorLayout.accessibilityName(profile.name, selected)
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(10.dp).background(accent, CircleShape))
+                }
+            }
+        }
+        if (ProfileIndicatorLayout.showsOverflow(profiles.size, 9999)) {
+            TextButton(onClick = { showSelector = true }) {
+                Text("+${profiles.size - visible.size}")
+            }
+        }
+    }
+    if (showSelector) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showSelector = false },
+            title = { Text(stringResource(R.string.home_profile_bar_description)) },
+            text = {
+                Column {
+                    profiles.forEach { profile ->
+                        TextButton(
+                            onClick = { onSelectProfile(profile.id); showSelector = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(profile.name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSelector = false }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
     }
 }

@@ -21,6 +21,12 @@ interface DigestNotificationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(notification: DigestNotificationEntity): Long
 
+    @Query("SELECT COUNT(*) FROM digest_notifications WHERE notificationKey = :key")
+    suspend fun countByKey(key: String): Int
+
+    @Query("SELECT notificationKey FROM digest_notifications")
+    suspend fun allKeys(): List<String>
+
     @Query("DELETE FROM digest_notifications WHERE notificationKey = :key")
     suspend fun deleteByNotificationKey(key: String)
 

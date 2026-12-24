@@ -3,6 +3,7 @@ package io.github.bonfiglioalessio.openlauncher.data.db
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_13_14
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_14_15
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

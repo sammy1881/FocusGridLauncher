@@ -25,6 +25,10 @@ class DigestNotificationRepository @Inject constructor(
         }
     }
 
+    suspend fun contains(notificationKey: String): Boolean = dao.countByKey(notificationKey) > 0
+
+    suspend fun storedKeys(): Set<String> = dao.allKeys().toSet()
+
     suspend fun pruneForEntitlement(isPro: Boolean) {
         database.withTransaction { dao.pruneToLimit(if (isPro) PRO_LIMIT else FREE_LIMIT) }
     }

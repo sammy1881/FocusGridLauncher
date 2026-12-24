@@ -126,6 +126,9 @@ internal fun AppearanceSettingsContent(
     onWallpaperDimChangeFinished: (Int) -> Unit,
     onHideStatusBarChange: (Boolean) -> Unit,
     onHideNavBarChange: (Boolean) -> Unit,
+    onSelectWallpaper: (String?) -> Unit = {},
+    onSelectIconStyle: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle) -> Unit = {},
+    onSelectIconAccent: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) -> Unit = {},
 ) {
     var textScaleSlider by remember(homePrefs.textSizeScale) {
         mutableFloatStateOf(homePrefs.textSizeScale)
@@ -213,6 +216,52 @@ internal fun AppearanceSettingsContent(
         valueRange = 0f..70f,
         steps = 13,
     )
+    SectionHeader(stringResource(R.string.settings_wallpaper_gallery))
+    io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInWallpaperCatalog.entries.forEach { wallpaper ->
+        SettingsAction(
+            title = wallpaper.id.replaceFirstChar { it.uppercase() },
+            subtitle = "${wallpaper.license} · ${wallpaper.author}",
+            onClick = { onSelectWallpaper(wallpaper.id) },
+        )
+    }
+    SettingsAction(
+        title = stringResource(R.string.settings_wallpaper_system),
+        subtitle = stringResource(R.string.settings_wallpaper_system_desc),
+        onClick = { onSelectWallpaper(null) },
+    )
+    SectionHeader(stringResource(R.string.settings_icon_style))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle.entries.forEach { style ->
+            val selected = homePrefs.iconStyle == style.name
+            Surface(
+                onClick = { onSelectIconStyle(style) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
+                    Text(text = style.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode.entries.forEach { mode ->
+            val selected = homePrefs.iconAccentMode == mode.id
+            Surface(
+                onClick = { onSelectIconAccent(mode) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
+                    Text(text = mode.id.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
     SettingsToggle(
         title = stringResource(R.string.settings_hide_status_bar),
         subtitle = stringResource(R.string.settings_hide_status_bar_desc),
@@ -1105,6 +1154,72 @@ internal fun SystemAndBackupSettingsContent(
         subtitle = selectedLanguageLabel,
         onClick = onOpenLanguageDialog,
     )
+}
+
+@Composable
+internal fun AgentsSettingsContent(
+    agentPrefs: io.github.bonfiglioalessio.openlauncher.data.model.AgentPrefs,
+    availability: List<io.github.bonfiglioalessio.openlauncher.data.repository.AgentSourceAvailability>,
+    companionModelStatus: String?,
+    companionGuidance: String?,
+    installedApps: List<io.github.bonfiglioalessio.openlauncher.data.model.AppInfo>,
+    onShowAgentsOnHomeChange: (Boolean) -> Unit,
+    onNotificationSourceChange: (String, Boolean) -> Unit,
+    onCompanionEnabledChange: (Boolean) -> Unit,
+    onOpenNotifAccess: () -> Unit,
+) {
+    SectionHeader(stringResource(R.string.settings_agents_section))
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_agents_on_home),
+        subtitle = stringResource(R.string.settings_show_agents_on_home_desc),
+        checked = agentPrefs.showAgentsOnHome,
+        onCheckedChange = onShowAgentsOnHomeChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_agent_companion),
+        subtitle = stringResource(R.string.settings_agent_companion_desc),
+        checked = agentPrefs.companionEnabled,
+        onCheckedChange = onCompanionEnabledChange,
+    )
+    companionModelStatus?.takeIf { it.isNotBlank() }?.let {
+        Text(text = stringResource(R.string.agent_model_status, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    companionGuidance?.takeIf { it.isNotBlank() }?.let {
+        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    availability.forEach { item ->
+        Text(
+            text = "${item.displayName} · ${item.availability}",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(vertical = 2.dp),
+        )
+        item.guidance?.takeIf { it.isNotBlank() }?.let {
+            Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    SectionHeader(stringResource(R.string.settings_agents_notification_sources))
+    SettingsAction(
+        title = stringResource(R.string.settings_enable_notif_access),
+        subtitle = stringResource(R.string.settings_enable_notif_access_hub_desc),
+        onClick = onOpenNotifAccess,
+    )
+    val candidates = installedApps
+        .filterNot { it.isPrivateSpace || it.isProfilePaused }
+        .distinctBy { it.packageName }
+        .sortedBy { it.appLabel.lowercase() }
+    if (candidates.isEmpty()) {
+        Text(text = stringResource(R.string.agent_sources_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        candidates.take(40).forEach { app ->
+            SettingsToggle(
+                title = app.appLabel,
+                subtitle = app.packageName,
+                checked = app.packageName in agentPrefs.notificationSources,
+                onCheckedChange = { onNotificationSourceChange(app.packageName, it) },
+            )
+        }
+    }
 }
 
 @Composable

@@ -19,6 +19,7 @@ coroutinesTest = "1.11.0"
 turbine = "1.2.1"
 archCoreTesting = "2.2.0"
 robolectric = "4.16.1"
+mlkitGenaiPrompt = "1.0.0"
 testRunner = "1.7.0"
 testRules = "1.7.0"
 
@@ -63,9 +64,11 @@ arch-core-testing = { group = "androidx.arch.core", name = "core-testing", versi
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }
 test-rules = { group = "androidx.test", name = "rules", version.ref = "testRules" }
+mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenaiPrompt" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

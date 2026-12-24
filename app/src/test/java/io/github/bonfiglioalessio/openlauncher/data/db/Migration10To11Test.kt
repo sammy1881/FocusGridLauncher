@@ -9,6 +9,7 @@ import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_10_11
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_11_12
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_12_13
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_13_14
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_14_15
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,7 +93,7 @@ class Migration10To11Test {
         helper.close()
 
         val roomDb = Room.databaseBuilder(context, OpenLauncherDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+            .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
             .allowMainThreadQueries()
             .build()
 

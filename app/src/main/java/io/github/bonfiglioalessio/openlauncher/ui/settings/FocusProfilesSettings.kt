@@ -175,9 +175,10 @@ internal fun FocusProfilesSettingsContent(
 internal fun FocusProfileEditDialog(
     profile: FocusProfileEntity?,
     onDismiss: () -> Unit,
-    onSave: (name: String, accentHex: String, dimAmount: Float, filterNotifications: Boolean) -> Unit,
+    onSave: (name: String, accentHex: String, dimAmount: Float, filterNotifications: Boolean, mappedProfileSerial: Long?) -> Unit,
 ) {
     var name by remember(profile) { mutableStateOf(profile?.name.orEmpty()) }
+    var mappedSerialText by remember(profile) { mutableStateOf(profile?.mappedProfileSerial?.toString().orEmpty()) }
     var accent by remember(profile) { mutableStateOf(profile?.accentHex ?: "#3B82F6") }
     var dim by remember(profile) { mutableFloatStateOf(profile?.dimAmount ?: 0.25f) }
     var filter by remember(profile) { mutableStateOf(profile?.filterNotifications ?: false) }
@@ -238,6 +239,14 @@ internal fun FocusProfileEditDialog(
                         steps = 19,
                     )
                 }
+                OutlinedTextField(
+                    value = mappedSerialText,
+                    onValueChange = { mappedSerialText = it },
+                    label = { Text(stringResource(R.string.settings_profile_mapped_serial)) },
+                    supportingText = { Text(stringResource(R.string.settings_profile_mapped_serial_desc)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +271,7 @@ internal fun FocusProfileEditDialog(
             TextButton(
                 onClick = {
                     val accentHex = sanitizedAccent ?: return@TextButton
-                    onSave(trimmedName, accentHex, dim.coerceIn(0f, 1f), filter)
+                    onSave(trimmedName, accentHex, dim.coerceIn(0f, 1f), filter, mappedSerialText.trim().toLongOrNull())
                 },
                 enabled = canSave,
             ) {

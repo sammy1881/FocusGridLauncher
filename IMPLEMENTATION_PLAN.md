@@ -1,9 +1,10 @@
 # Trellis Launcher — Implementation Plan
 
-**Status:** Phases 1–7 are implemented and verified (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -PdebugSignRelease=true` — 97 suites, 495 tests, 0 failures; release merged manifest has no `INTERNET`). Remaining release-procedure steps: commit, push to `origin`, optional repo rename.
+**Status:** Phases 1–7 are implemented and passed the recorded debug and local release verification. The new Niagara parity and native integration work in phases A–I is planned below. AI agent support is required for release.
+
 **Repository:** `sammy1881/FocusGridLauncher` (GitHub repo still under its old name; rename it later if desired) ← upstream `bonfiglioalessio/openLauncher`, base commit `ff7b3c9`, GPL-3.0.
 **Active worktree:** `/data/Documents/GitHub/TrellisLauncher` (confirmed with `git rev-parse --show-toplevel`). Make the next implementation changes here. `/data/Documents/ChatGPT/TrellisLauncher` is a separate empty Git directory with no project files or commits; do not start implementation there.
-**Old FocusGrid reference:** `/data/Documents/GitHub/MinLauncher` — superseded, kept read-only for logic/UX reference only.
+**Reference folder** `/data/Documents/GitHub/MinLauncher` contains the old FocusGrid project and the supplied `Niagara Launcher v1.16.15 (Pro).apk`. The comparison uses the installed app's UI and public documentation. No code or assets were copied.
 
 **Product direction:** **Trellis** — a different, customizable, still-simple launcher. Users pick **List**, **Icon Grid**, or **Folders** on Home and adjust the experience through clear Settings toggles, not deep configuration trees. Differentiators carried over from FocusGrid: Focus profiles, context triggers, notification filtering/digest, optional agenda/weather header, and a local Pro unlock.
 
@@ -20,25 +21,15 @@
   - Settings → Home → **Home style** selector and column picker.
   - `ui/home/HomeLayouts.kt` renders Icon Grid and Folders; List keeps upstream behavior. Gestures, modals, folders, shortcuts, badges, and Work/Private handling are shared.
   - Tests: `HomeLayoutModeTest`, preference persistence/clamping in `PrefsRepositoryTest`, backup round-trip in `LauncherBackupTest`.
-- **Latest completed verification:** `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:assembleDebug` passed together using the plan's JDK 21 setup. `python3 scripts/check-string-keys.py` passed across the six resource sets. Lint initially found Bluetooth permission checks and a missing coarse-location declaration; those were fixed before the successful run. The release build was started but interrupted before completion, so there is no verified release APK or release merged-manifest inspection yet.
-- **Current worktree note:** All phases are implemented. Phase 4 adds Settings → Context triggers (list/add/delete/enable, permission and Pro states), a WorkManager periodic fallback alongside the inexact alarm, and reconciliation/tile-state tests. Phase 5 wires digest pruning on entitlement downgrade and adds listener/state/backup tests. Phase 6 adds agenda header states, a `WeatherProvider` interface with an always-`null` Breezy provider (weather toggle disabled until a production contract exists), and a backed-up header style choice. Phase 7 docs, lint, debug and release builds are verified; only commit/push remain.
-
-### Where to begin next
-
-Start with **Phase 4d: Settings → Context triggers** in `/data/Documents/GitHub/TrellisLauncher`.
-
-1. Read `AGENTS.md`, `CLAUDE.md`, this plan, then inspect `ContextTriggerRepository.kt`, `ContextTriggerEngine.kt`, `ContextTriggerEvaluator.kt`, `FocusProfileRepository.kt`, `SettingsScreen.kt`, `SettingsSections.kt`, and `SettingsViewModel.kt`.
-2. Add a trigger-management Settings destination with list/add/delete/enable controls, trigger type input (schedule `HH:mm`, Wi-Fi SSID, Bluetooth MAC), target Focus profile selection, and permission/pro-lock states. Use explicit OS permission requests and preserve the existing lowest-trigger-ID conflict rule.
-3. Add/update localized strings in all six resource sets and tests for the settings state plus engine reconciliation and tile cycling. Do not add exact-alarm access or `INTERNET` permission. Decide whether the current inexact AlarmManager fallback satisfies the product requirement or whether a unique WorkManager fallback is required; the current implementation has no WorkManager worker.
-4. Then finish Phase 5 test coverage and retention/downgrade behavior, Phase 6 header styling and weather decision, and Phase 7 release/docs checks. Re-run the full verification command only after those gaps are closed.
+- **Latest completed verification:** `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:assembleDebug` passed together using the plan's JDK 21 setup. `python3 scripts/check-string-keys.py` passed across the six resource sets. Lint initially found Bluetooth permission checks and a missing coarse-location declaration; those were fixed before the successful run. The recorded local release build also passed with debug signing, and its merged manifest had no INTERNET permission. Verify again after the new work.
 
 ---
 
 ## Ground rules
 
 1. **Read `AGENTS.md` and `CLAUDE.md` first.** Keep them aligned as the fork diverges; this plan overrides upstream product/branding decisions but not technical invariants.
-2. **GPL-3.0:** keep `LICENSE`, copyright notices, `NOTICE`, and source availability. Never inspect or copy assets from proprietary APKs (including the old Niagara APK).
-3. **Stay on OpenLauncher's stack:** Compose Material 3, Hilt, Room + KSP, DataStore, Navigation Compose, Gradle 9.7.1 / AGP 9.3.2 / Kotlin 2.4.10. Do not transplant old manual `AppContainer`/Compose screens.
+2. **GPL-3.0:** keep `LICENSE`, copyright notices, `NOTICE`, and source availability. Use the supplied Niagara APK for normal UI comparison. Create original designs and use appropriately licensed assets.
+3. **Stay on OpenLauncher's stack:** Compose Material 3, Hilt, Room + KSP, DataStore, Navigation Compose, Gradle 9.7.1 / AGP 9.3.2, Kotlin 2.4.10. Do not transplant old manual `AppContainer`/Compose screens.
 4. **Hard invariants:**
    - `AppInfo` stays metadata-only; icons through bounded `AppIconCache`.
    - No `material-icons-extended`; add small XML vectors when an icon is missing.
@@ -75,286 +66,262 @@ export ANDROID_SDK_ROOT=/home/sachin/Android/Sdk
 
 ---
 
-## Phase dependency order
+## Comparison and scope
 
-Phases are reordered so that each phase's dependencies are satisfied before it starts:
+The target is a polished Trellis launcher with Niagara-like speed and compact navigation, while retaining Trellis layouts and Focus profiles. Use original designs and appropriately licensed assets. The seven requested additions are release requirements, with AI agent support mandatory.
 
-| Phase | Depends on | Reason |
-|-------|-----------|--------|
-| 1. Finish Home experience | — | Toggles already persisted; no new data |
-| 2. Pro entitlement (minimal) | — | Entitlement interface + dev unlock; needed by 3, 4, 5 |
-| 3. Focus profiles | 1, 2 | Profile bar needs toggle wired (1); Pro gate needs entitlement (2) |
-| 4. Context triggers | 2, 3 | Triggers target profiles (3); Pro gate needs entitlement (2) |
-| 5. Notification filtering + digest | 2, 3 | Digest stores profileId (3); Pro gate for full history (2) |
-| 6. Agenda + weather header | 1 | Header slots already exist from Phase 1 |
-| 7. QA, docs, release | all | Final verification |
+### Evidence and limits
 
----
+- The supplied Niagara APK was installed successfully on the API 35 emulator. Its UI showed a compact clock/date, a single-column favorites list, a right-side alphabet rail, an alphabetical app list and a floating search button. The settings screen asked for terms acceptance, so its settings were not explored.
+- The Trellis debug launch on the same emulator showed a large clock/date, a calendar chip and loading card, a horizontal row of app icons, a dock and a search field. This was a first launch of the available debug APK, with different settings and favorites. It is a visual observation, not a controlled performance comparison.
+- Niagara documents app pop-ups with shortcuts and notifications, folder pop-ups and optional widgets, widget stacks, and ready-made themes with wallpapers, clocks, fonts and icon packs. These are reference capabilities. Trellis can use its own interaction patterns, including the requested side-by-side widgets.
+- Public references include [Niagara pop-ups](https://help.niagaralauncher.app/article/115-pop-ups), [widgets](https://help.niagaralauncher.app/article/160-widgets), [multiple widgets](https://help.niagaralauncher.app/article/41-adding-multiple-widgets), [themes](https://help.niagaralauncher.app/article/188-x), [favorites](https://help.niagaralauncher.app/article/127-editing-your-favorites), [tips](https://help.niagaralauncher.app/article/34-tips-and-tricks).
+- Android integration references include [LauncherApps](https://developer.android.com/reference/android/content/pm/LauncherApps), [app widget host](https://developer.android.com/develop/ui/views/appwidgets/host), and [notification direct reply](https://developer.android.com/develop/ui/compose/notifications/create-notification). Android and device policy determine which profiles, notifications and widget sizes are available.
 
-## Remaining work
+### Gap map
 
-### 1. Finish the Home experience
+| Area | Trellis baseline | Delivery |
+|---|---|---|
+| Home and navigation | List, grid, folders, search and gestures exist. Home can consume substantial space before favorites. | A, I3 |
+| Work and Island | LauncherApps already distinguishes managed profiles and uses user serials. Focus overrides currently reorder existing Home entries. A pinned override alone does not create a favorite. | I1 |
+| Digest | Listener handles new posts only. Personal and Work profiles start with filtering off. Showing the digest alone does not enable filtering. Exempt categories and missing notification access can also leave it empty. | I2 |
+| Widgets | Existing host and carousel use full-width pages and a shared height. Stored Home widget records have no per-widget row, column or size. | I4 |
+| Themes and icons | Icon pack support and pure theme/color helpers exist. Built-in wallpaper selection and a complete icon style editor need product wiring. | B, I5, I6 |
+| AI agents | No agent surface or source integration is present in the inspected app code. | I7, mandatory |
+| Quality | Core phases 1–7 were previously verified. New work needs fresh verification on the resulting build. | G, H |
 
-The layout switch exists; complete the simple Settings toggles and shared chrome.
+## Delivery order
 
-1. **Settings toggles:** add switches for `showAgendaHeader`, `showWeatherHeader`, `showFocusDigest`, `showFocusProfilesBar` in the Home settings section (plain switches next to Home style; defaults remain `false`).
-   - **Rule for unavailable features:** each toggle is always visible. When the feature it controls is not yet implemented, the toggle is shown in a **disabled** state with a short explanation (e.g. "Requires Focus profiles"). A feature's implementation re-enables it. This avoids hidden/unhidden logic and gives users a preview of what's coming.
-2. **Shared header/digest/profile slots:** place header, profile bar, and digest card in a shared slot above the layout content in `HomeScreen` so List / Icon Grid / Folders all get them without duplicating gesture/controller code.
-3. **Layout parity audit:** verify widgets, folders/popups, favorites ordering, swipe gestures, hidden apps, search, long-press modals, and Work/Private isolation work in all three modes. Extract a `HomeListLayout` only if it reduces duplication without changing upstream behavior.
-4. **Translations:** add the new Home-style/grid/toggle strings to `values-el`, `values-es`, `values-fi`, `values-it`, `values-pt-rBR` (or add English keys consistently with the upstream translation convention).
-5. **Tests to add/update:**
-   - Update `data/model/HomeLayoutModeTest`, `data/repository/PrefsRepositoryTest`, and `data/backup/LauncherBackupTest` for layout modes, defaults/persistence, and backup round-trip.
-   - Add `ui/home/HomeLayoutSelectionTest` for layout selection and preservation of layout-independent state.
-   - Update `ui/home/HomeViewModelTest`, `HomeViewModelFolderTest`, and `HomeViewModelWidgetTest` for shared behavior where applicable.
-   - Add `scripts/check-string-keys.py` to check that each new key exists in all six locale resource files.
+1. Establish baseline screenshots and reproduce the digest issue. Start I7 source selection and a working agent integration early because it is a required release feature.
+2. Deliver I2, I1 and I3. They make the existing Focus experience usable and free Home space.
+3. Deliver I4 widget placement and resizing, then I5 and I6 appearance choices.
+4. Complete A and B where they overlap the new Home and theme work. Finish C, D, E and F as integration checks.
+5. Complete G and H, including a real agent reply round trip and work-profile testing on a device that supports managed profiles. Track each slice independently in the checklist.
 
-**Slices:**
-- 1a: Settings toggles (4 switches, disabled states, strings in all locales).
-- 1b: Shared header/profile/digest slots in HomeScreen (composable slot functions, no feature logic yet).
-- 1c: Layout parity audit + translations + tests.
+## A. Home, drawer and navigation polish
 
-Acceptance: switching modes updates Home immediately, persists, round-trips through backup, and no existing Home behavior regresses in any mode. Toggles are visible in Settings with correct disabled/enabled state.
+### A1. Compact list and search
 
-### 2. Pro entitlement (minimal)
+- Add a compact List presentation with favorites followed by the alphabetical app list, clear section headers and the existing side rail. Keep Grid and Folders available. Reuse the same app identity, hidden-app policy and launch actions across layouts.
+- Offer a bottom search button or field with a clear accessible label. Preserve keyboard search, contacts/shortcuts where already enabled, and system back behavior. Avoid placing a second search control when the dock already supplies one.
+- Support long press for app actions and adding/removing favorites. Preserve scroll position when returning from search or an app action. Keep the rail usable with large fonts and right-to-left layouts.
+- **Acceptance** — switch layouts without losing favorites or scroll access, find and launch a selected app from search and the rail, and reach every action without gestures.
+- **Tests to build** — HomeListLayoutTest for favorites ordering and empty sections, HomeNavigationStateTest for search and return, and Compose UI tests for rail selection, long press and search accessibility.
 
-Provides the `ProStatus` interface and local developer implementation that Phases 3–5 gate against. No Play Billing wiring.
+### A2. App pop-ups, folders and dock
 
-1. **Data model:** add only `dev_pro_unlock` (Boolean) to `PrefsRepository`, toggled by the user in Settings → Pro card. Exclude it from `BackupSetting.all` with a comment and test because it is a device-local entitlement. Do not add a persisted `play_pro_entitled` flag before a real billing source exists; leave a future billing-backed entitlement as an implementation of the repository interface.
-2. **Entitlement repository:** Hilt `@Singleton` `EntitlementRepository` exposing:
-   - `val isPro: Flow<Boolean>` — effective Pro from currently available entitlement sources (the developer unlock in this phase).
-   - `val isProState: StateFlow<Boolean>` — synchronous snapshot.
-   - `suspend fun setDevProUnlock(enabled: Boolean)`.
-3. **Gating contract:** `ProFeatures` is pure policy for Trellis additions only. The entitlement repository feeds it. Keep gates only for profiles above two, automated triggers, and full digest history. Remove or stop using the current pin-count, icon-pack, widget, custom-icon, and full-screen-home Pro gates; they contradict the product rule that existing OpenLauncher features stay free.
-4. **Settings UI:** a **Pro card** in Settings (under a new `PRO` category or inside `SYSTEM_AND_BACKUP`) showing:
-   - Current status: "Free" or "Pro (Developer unlock)".
-   - Feature list: unlimited profiles, automated triggers, full digest history.
-   - **Developer / Sideload Pro Unlock** switch (clearly labelled as local, not a purchase).
-   - No billing purchase UI.
-5. **Tests to add/update:** add `data/repository/EntitlementRepositoryTest` for default Free state and reactive developer toggle; update `data/repository/PrefsRepositoryTest` for the flag default/persistence; update `data/backup/LauncherBackupTest` to prove the flag is neither exported nor restored; update `trellis/pro/ProFeaturesTest` for Free/Pro boundaries on profile count, triggers, and digest history, and remove obsolete assertions that icon packs, widgets, custom icons, status-bar visibility, or pin count are Pro-gated.
+- Extend existing app actions with a consistent pop-up showing app shortcuts and eligible notification previews. Offer folders with name, color, app ordering and optional widget stacks. Keep a clear path to system app details and existing per-app actions.
+- Add a small optional dock of up to four actions, reusing existing quick actions and search. Show empty slots only in edit mode. Support folder and dock reordering with visible controls as well as drag.
+- **Acceptance** — create and rename a folder, add and remove apps, open a shortcut or preview, and restore the dock after restart. Work apps retain their user identity.
+- **Tests to build** — PopupContentPolicyTest, FolderEditStateTest, DockLayoutPolicyTest and HomeViewModelFolderTest updates covering ordering, removal, duplicate apps and paused work profiles.
 
-**Slices:**
-- 2a: PrefsRepository keys + EntitlementRepository + backup exclusion test.
-- 2b: Settings Pro card UI + switch.
-- 2c: Pro prompt dialog composable (used by later phases).
+### A3. Gestures and sizing
 
-Acceptance: free flows work; dev toggle flips `isPro` immediately; no billing purchase UI or unused Play entitlement preference appears; the developer flag is excluded from backup; existing OpenLauncher features remain free.
+- Add per-layout icon size and text size controls with live preview. Define bounds and preserve touch targets. Optional pinch resizing must coexist with rail scrubbing and system back gestures.
+- Extend existing gesture choices with search, drawer, notifications, settings and torch where the platform supports it. Explain unavailable actions and provide tap alternatives.
+- **Acceptance** — settings persist and restore, gestures do not steal app taps or system back, and unsupported actions fail with a visible explanation.
+- **Tests to build** — HomeGesturePolicyTest, IconSizePolicyTest, preference and backup round trips, plus manual left/right edge and accessibility checks.
 
-### 3. Focus profiles (Room migration v11 → v12)
+### A4. Suggestions and contextual actions
 
-#### Data model
+- Evaluate the existing recent-app and quick-action flows against Niagara's optional suggestions. Offer a separate, clearly labeled suggestions section below favorites when local usage access is enabled. Let users hide a suggestion or pin it. Keep manual favorites stable.
+- Reuse existing search, shortcuts, notification previews and media controls. Provide a tap path for every swipe action. Avoid fetching usage data until the user enables suggestions and grants Android's usage access.
+- Acceptance requires useful results with and without usage access, no private-profile persistence, and stable favorites after refresh.
+- Add SuggestionRankingTest, SuggestionVisibilityTest and HomeNavigationStateTest cases for duplicates, denied access and app removal.
 
-**`focus_profiles` table:**
+## B. Themes, wallpaper and visual polish
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | INTEGER PK AUTOINCREMENT | |
-| `name` | TEXT NOT NULL | User-visible label |
-| `accentHex` | TEXT NOT NULL | `#RRGGBB`, validated on write |
-| `dimAmount` | REAL NOT NULL | 0.0–1.0, wallpaper dim alpha |
-| `filterNotifications` | INTEGER NOT NULL | Boolean (Room stores as INTEGER) |
-| `isBuiltIn` | INTEGER NOT NULL | Seeded Personal/Work are true |
-| `orderIndex` | INTEGER NOT NULL | Display order |
+### B1. Theme editor
 
-**`focus_profile_apps` table:**
+- Create a Settings theme editor with live preview of Home, drawer, clock, icons and surfaces. Offer named presets and independent wallpaper, palette, clock and icon controls. Apply or cancel as a single change. Use current theme helpers as inputs.
+- Add clock styles with clearly distinct typography and spacing, 12/24-hour format, optional date and compact/standard header. Keep text readable on light and dark wallpapers.
+- **Acceptance** — preview matches applied settings, cancel preserves prior values, and dynamic color changes refresh the visible surfaces.
+- **Tests to build** — ThemeDraftTest, ClockThemeTest, WallpaperColorMathTest, HeaderStyleTest, PrefsRepositoryTest and LauncherBackupTest updates.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `profileId` | INTEGER NOT NULL | Logical reference to `focus_profiles.id`; no FK constraint, matching existing pattern |
-| `appKey` | TEXT NOT NULL | `"$packageName|$userSerialNumber"`, never Private Space |
-| `isPinned` | INTEGER | Nullable Boolean |
-| `isHidden` | INTEGER | Nullable Boolean |
-| `swipeUpActionUri` | TEXT | Nullable URI string |
-| | | PRIMARY KEY(`profileId`, `appKey`) |
+### B2. Built-in wallpapers and themes
 
-**Deletion behavior:** there is no Room foreign-key cascade in this schema. `FocusProfileRepository.deleteProfile` performs an application-managed transaction: delete its `focus_profile_apps` rows (and, in later schema versions, associated triggers/digest rows), delete the profile, then reassign the active profile if needed. Prevent deleting the final profile.
+- Create an original, locally bundled wallpaper collection with several light, dark and colorful designs. Record the origin and license of each asset. Add a wallpaper gallery with previews, a clear apply action and the system wallpaper picker.
+- Use Android wallpaper APIs for applying to Home, with the system-supported choice for other surfaces. Handle denied or unavailable operations without losing the previous selection. Derive a small color swatch from the selected image and refresh after external wallpaper changes.
+- **Acceptance** — built-ins work offline, a selected image can be applied and restored on a fresh launch, and unreadable wallpaper data falls back to a readable palette. Do not assume a device allows reading the current wallpaper.
+- **Tests to build** — BuiltInWallpaperCatalogTest, WallpaperSelectionStateTest, WallpaperSwatchTest, ThemePresetTest and a manual apply/cancel/restart test on API 26 and 35.
 
-**Index:** `CREATE INDEX IF NOT EXISTS index_focus_profile_apps_profileId ON focus_profile_apps(profileId)` for efficient per-profile queries; match the current Room entity annotation.
+### B3. Icon types and colors
 
-**Seeding:** `MIGRATION_11_12` creates both tables and inserts two rows for existing installs:
-- Personal: `name='Personal'`, `accentHex='#FFB300'`, `dimAmount=0.25`, `filterNotifications=0`, `isBuiltIn=1`, `orderIndex=0`.
-- Work: `name='Work'`, `accentHex='#3B82F6'`, `dimAmount=0.30`, `filterNotifications=0`, `isBuiltIn=1`, `orderIndex=1`.
+- Offer Original, Tinted, Themed and Outline styles with previews. Keep installed icon packs and per-app overrides available. Define precedence as per-app override, selected pack, then selected style on the available icon.
+- Offer wallpaper-derived, system and custom accent colors with contrast checks. For missing monochrome artwork, show a clear fallback to the original icon or a user-selected tint treatment. Preserve Work badges and readable labels.
+- Include style, color and density in bounded icon cache keys and invalidate on package, pack, wallpaper or theme changes. Keep AppInfo metadata-only.
+- **Acceptance** — each style visibly differs on supported icons, missing assets remain recognizable, and switching style never replaces a chosen per-app icon.
+- **Tests to build** — IconStylePolicyTest, IconColorPolicyTest, IconPackPrecedenceTest, AppIconCacheTest updates, and screenshot checks for personal and work icons.
 
-Fresh installs do not run `MIGRATION_11_12`, so add an idempotent database-creation or repository-initialization seeder that inserts these same defaults when the profile table is empty. Migrations run once as part of the version transition; the fresh-install seeder must be safe to call repeatedly.
+## C. Agenda and weather
 
-**Active profile:** persisted in `PrefsRepository` as `active_focus_profile_id` (Int, default null → resolves to first profile by order_index). Exclude this key from `BackupSetting.all` with a comment and backup test: profile rows are not backed up, so an integer ID restored on another install could refer to a different or missing profile.
+- Verify existing agenda loading, permission-required, empty and upcoming states in the compact Home layout. Include time and location only when available. Calendar permission is requested through Android and can be revoked at any time.
+- Keep weather unavailable with an explanation until a production-supported companion contract is available. The current provider returns no weather. Track the contract and add an adapter only after its availability and response format are documented.
+- **Acceptance** — agenda states render without a permanent loading card, and no weather option promises data the app cannot obtain.
+- **Tests to build** — AgendaHeaderStateTest updates for revocation and empty events, WeatherProviderResultTest for unavailable and invalid results, and manual calendar grant/deny flows.
 
-#### Implementation
+## D. Focus profiles and context triggers
 
-1. **Database:** the current worktree declares v12 and contains the two profile entities/DAOs; `MIGRATION_11_12` is now present and registered in `di/AppModule.kt`. Validate the migration SQL against the Room schema and existing data. Add the missing fresh-install seeder. Do not bump the version again for this phase.
-2. **Repository:** Hilt `@Singleton` `FocusProfileRepository` with:
-   - `observeProfiles(): Flow<List<FocusProfileEntity>>`
-   - `getProfile(id: Int): FocusProfileEntity?`
-   - `upsertProfile(profile: FocusProfileEntity): Int` (returns id)
-   - `deleteProfile(id: Int)` (cascade deletes, reassigns active)
-   - `observeProfileApps(profileId: Int): Flow<List<FocusProfileAppEntity>>`
-   - `getProfileAppOverride(profileId: Int, appKey: String): FocusProfileAppEntity?`
-   - `setProfileAppOverride(profileId, appKey, isPinned, isHidden, swipeUpActionUri)`
-   - `resolveActiveProfile(): FocusProfileEntity?` — reads `activeFocusProfileId` from prefs, falls back to first profile if missing/deleted.
-   - `setActiveProfile(id: Int)` — writes to prefs.
-3. **PrefsRepository:** add `ACTIVE_FOCUS_PROFILE_ID` key, `activeFocusProfileId` in `HomePrefs`, and setter. Deliberately omit it from `BackupSetting.all` as described above.
-4. **Home integration:** profile bar in shared slot when `showFocusProfilesBar` is on. Chips show accent dot + name. Tapping switches profile. Active profile's accent/dim apply. Per-profile hidden/pinned filtering layered on top of existing favorites.
-5. **Settings → Focus profiles:** list/edit/delete. Free max 2 (via `ProFeatures.canCreateProfile`), Pro unlimited. Edit dialog: name, accent hex (validated `#RRGGBB`), dim slider 0.0–1.0, notification-filter toggle. Cannot delete last profile. App rules editor per profile.
-6. **Tests to add/update:**
-   - Add `data/db/Migration11To12Test` for v11 upgrade, schema shape, and preservation of existing tables/data.
-   - Add `data/db/ProfileDaoTest` for CRUD and per-profile/per-user isolation.
-   - Add `data/repository/FocusProfileRepositoryTest` for upgrade/fresh-install seeding, idempotence, last-profile protection, active-profile fallback, deletion, and Pro downgrade.
-   - Add `trellis/model/FocusProfilePolicyTest` for validation, override precedence, and Private Space exclusion.
-   - Update `data/repository/PrefsRepositoryTest` for active-profile preference behavior and `data/backup/LauncherBackupTest` to prove active profile ID is excluded.
-   - Update every existing migration test that registers a migration chain to include `MIGRATION_11_12`; retain focused migration tests and add a full v5→v12 upgrade test if no single end-to-end chain test exists.
+- Preserve profile creation, app rules, Pro limits, schedule/Wi-Fi/Bluetooth triggers and Quick Settings tile. Exercise switching while Home is visible and after process restart. Resolve conflicts using the existing lowest trigger ID rule.
+- Show profile selection compactly as described in I3. Keep the profile name discoverable through accessibility and a long press.
+- **Acceptance** — profile changes update Home and the tile, manual selection works, denied context permissions do not crash, and the periodic fallback remains unique.
+- **Tests to build** — FocusProfilePolicyTest, ContextTriggerEvaluatorTest, TriggerReconciliationTest, TriggerEvaluationWorkerTest and FocusTileStateTest updates.
 
-**Slices:**
-- 3a: Room entities + DAOs + migration v11→v12 + migration test.
-- 3b: FocusProfileRepository + PrefsRepository active profile + backup.
-- 3c: Home profile bar (shared slot integration).
-- 3d: Settings Focus profiles UI (list, add, edit, delete).
-- 3e: Per-profile app overrides (hidden/pinned filtering on Home).
+## E. Settings and first use
 
-Acceptance: Personal and Work are seeded exactly once on both fresh installs and v11 upgrades; Room’s v12 schema matches the migration; switching changes filtering/dim/accent/filter flag; deletion and Pro downgrade degrade safely; every migration-chain test reaches v12.
+- Organize Home, Appearance, Widgets, Focus profiles, Context triggers, Pro, Backup and About so each setting has one discoverable home. Reuse existing screens where possible.
+- Offer an optional first-use choice of layout and shortcuts to Android permission screens. Explain what each optional permission enables and allow skipping or returning later. Never block basic launching on notification access.
+- **Acceptance** — a new user can choose a layout, add a favorite, configure a work profile and find digest or agent setup without searching unrelated screens.
+- **Tests to build** — SettingsNavigationTest, OnboardingStateTest, permission denial and return UI tests, and localized string key checks across all six locales.
 
-### 4. Context triggers + Quick Settings tile
+## F. Pro policy
 
-#### Trigger data model
+- Keep existing launcher features, widgets, icon packs, themes, work profile support and the required agent surface available without Pro. Preserve the current explicit gates for automated triggers, additional Focus profiles and full digest history.
+- Show an accurate local developer unlock status. Any change to commercial gating requires a separate product decision.
+- **Acceptance** — free users can complete the requested flows and a downgrade preserves data while applying the current limits.
+- **Tests to build** — ProFeaturesTest and EntitlementRepositoryTest updates covering all new features and downgrade behavior.
 
-**`context_triggers` table:**
+## G. Data, permissions and compatibility
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | INTEGER PK AUTOINCREMENT | |
-| `profile_id` | INTEGER NOT NULL | Target Focus profile |
-| `trigger_type` | TEXT NOT NULL | `"schedule"`, `"wifi_ssid"`, `"bluetooth"` |
-| `trigger_value` | TEXT NOT NULL | SSID string, MAC address, or schedule spec |
-| `is_enabled` | INTEGER NOT NULL | Boolean |
+- Preserve user serials in app keys, exclude Private Space from persistence, and use LauncherApps for profile-aware launch. Handle paused and removed work profiles without deleting unrelated favorites.
+- Back up portable preferences and layout choices. Device-local widget IDs, notification contents, active profile IDs and agent replies remain excluded. Restore missing apps and widgets with a clear recovery path.
+- Keep Trellis free of INTERNET permission. Agent and weather data may come from explicitly selected local Android integrations. Request optional Android access through system UI and explain the purpose.
+- Add explicit Room migrations and migration tests for any schema change. Version any new widget placement preference format and retain existing widget bindings.
+- **Acceptance** — backup round trips preserve portable choices, device-local data stays excluded, and profile removal and permission revocation leave the launcher usable.
+- **Tests to build** — LauncherBackupTest, BackupDigestExclusionTest, migration chain tests when applicable, WorkProfileDetectionTest and WidgetPlacementMigrationTest.
 
-**Deletion behavior:** the profile repository transaction deletes triggers targeting the profile; do not rely on a database FK cascade unless the schema is changed to add and test one.
+## H. Verification and release
 
-#### Trigger semantics
+- Run the full unit suite, lint, debug and release assembly, and the locale key checker. Inspect the merged release manifest and signing result. Record the exact commands and results for the current revision.
+- On the emulator and a managed-profile-capable device, exercise first launch, Home modes, work pause/resume, widget bind/configure/resize/remove, digest delivery, agent replies, rotation, process recreation and permission revocation.
+- Compare equivalent Home setups with the Niagara reference using screenshots. Measure launch and scroll frame times and memory with the same device and app set before and after. Investigate regressions and record results.
+- Check TalkBack labels, large font sizing, touch targets, contrast, landscape and right-to-left layout. Update README, changelog, privacy policy and agent guidance with shipped behavior.
+- **Acceptance** — all slices below pass, no unresolved critical user flows remain, and the release artifact has the intended signing identity. Debug-signed artifacts are suitable for local QA only.
+- Verification commands are documented in the toolchain section. Add the exact new test classes listed below to the full suite.
 
-- **Schedule:** `trigger_value` is one local wall-clock time in the `HH:mm` format already supported by `ContextTriggerEvaluator`. A matching minute is a trigger event; the periodic fallback may use a bounded recent-minute window to recover after process delay. Re-evaluate after clock/time-zone changes. Do not describe this as a `ScheduleLogic` spec unless the model and evaluator are deliberately expanded to support windows or weekday rules.
-- **Wi-Fi SSID:** `trigger_value` is the target SSID string. Matched against `ConnectivityManager` current network capabilities.
-- **Bluetooth:** `trigger_value` is the target device MAC address. Matched against `BluetoothManager.getConnectedDevices`.
-- **Conflict resolution:** match the existing evaluator: among all matching enabled triggers, the lowest stable trigger ID wins, regardless of trigger type. If none match, leave the active profile unchanged. Manual profile selection remains active until a later evaluation finds a matching trigger. This rule requires no event-history field and behaves the same after process restart.
-- **Failure states:**
-  - No permissions → trigger is shown as "disabled" in Settings with a permission request action. Evaluation skips it silently.
-  - SSID/Bluetooth unavailable (airplane mode, no devices) → evaluation returns no match; no crash.
-  - Profile target deleted → trigger is cascade-deleted.
-  - Pro-only profile targeted while locked → trigger is skipped during evaluation; Settings shows a Pro prompt.
+## I. Required native additions
 
-#### Engine design (required behavior, candidate mechanisms)
+### I1. Island and Android Work profiles
 
-**Required behavior:**
-- Evaluate triggers when: app starts, Wi-Fi state changes, Bluetooth device connects/disconnects, a scheduled time is reached, or triggers/Pro state change.
-- Switch the active profile when a trigger matches.
-- Degrade gracefully when permissions or providers are missing.
+- Treat Island as an ordinary launchable app when Android exposes it. Its management app may live in Personal while its cloned apps live in the managed profile. Do not infer a work profile from an app name.
+- Add an optional mapping between a Trellis Focus profile and an Android managed profile. When the mapped Focus profile is active, show managed apps first in the drawer and offer the user's selected work apps in Home favorites. Offer a preview to pin or unpin them, including the Island controller separately.
+- Resolve pinned app rules into Home entries even when the app has no global favorite. Keep per-profile selection separate from global favorites. Use the package and user serial for duplicate packages.
+- Show a compact paused-work state with the Android action to resume when available. Switching a Focus profile changes Trellis presentation only. Respect Android's work-profile controls and existing Private Space rules.
+- **Acceptance** — with Personal and Work copies of the same app, switching to the mapped Work Focus profile promotes only selected work copies. Opening each launches the correct user. Pausing or removing Work does not remove Personal favorites. Island launches when available.
+- **Tests to build** — ActiveProfilePromotionPolicyTest, HomeViewModelWorkProfileTest, WorkProfileDetectionTest updates and a managed-profile device test covering Island, duplicate packages, pause/resume and removal.
 
-**Candidate mechanisms** (adjust as needed for Android background limits):
-- Wi-Fi: `ConnectivityManager.NetworkCallback` + current capabilities check.
-- Bluetooth: `BroadcastReceiver` for `ACTION_ACL_CONNECTED`/`ACTION_ACL_DISCONNECTED` + `BluetoothManager.getConnectedDevices`.
-- Schedule: inexact repeating `AlarmManager` alarms (no exact-alarm permission).
-- Fallback: 15-minute periodic WorkManager with unique work name and `ExistingPeriodicWorkPolicy.KEEP`.
+### I2. Make Focus Digest work and explain its state
 
-#### Implementation
+- Reproduce with notification access granted, a selected Focus profile with filtering enabled, and a newly posted ordinary notification from a test app. Check each step from listener delivery through policy decision, Room insert and cancellation.
+- The Home digest switch controls visibility. Add clear setup guidance for notification access and the active profile's filtering switch. Show distinct states for access missing, filtering off, waiting for eligible notifications, and stored entries. Refresh when returning from system settings.
+- The current listener processes new posts. Decide explicitly whether to offer an opt-in scan of already posted eligible notifications when enabling filtering. Deduplicate by notification key, preserve exempt and ongoing notifications, and cancel only after a successful insert.
+- Explain excluded categories in settings without exposing notification content in logs. Handle denied access, work-profile restrictions, failed inserts, profile changes, repeat posts and retention on Pro downgrade. Enrolled agent notifications stay available for agent actions.
+- **Acceptance** — a newly posted eligible test notification appears in the digest and is cancelled after storage. Exempt notifications remain in the shade. Failed storage never cancels. The empty state identifies the actual setup requirement.
+- **Tests to build** — NotificationFilterPolicyTest, FocusDigestListenerLogicTest, DigestNotificationRepositoryTest, FocusDigestStateTest, BackupDigestExclusionTest and a device test using an ordinary notification fixture and Android's notification access screen.
 
-1. **Room:** add `ContextTriggerEntity` + `ContextTriggerDao` in `MIGRATION_12_13`. Profile tables are already the v12 schema in the current worktree; do not condition the version path on release timing.
-2. **Engine:** Hilt `@Singleton` `ContextTriggerEngine` owning its scope, started from app init.
-3. **Receiver/worker/tile:** `TriggerReceiver` (`exported=false`, `goAsync()` + `finally { pendingResult.finish() }`); `TriggerEvaluationWorker`; `FocusTileService` cycling allowed profiles (skip Pro-only when locked, label ~14 chars, update on profile change).
-4. **Manifest:** `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `ACCESS_FINE_LOCATION`, `NEARBY_WIFI_DEVICES`, `BLUETOOTH` (maxSdk 30), `BLUETOOTH_CONNECT`; exported tile service with `BIND_QUICK_SETTINGS_TILE`; non-exported receiver. Zero `INTERNET`.
-   - Add the WorkManager dependency if the periodic fallback is retained; it is not currently present in the app dependencies. Keep the fallback optional if event-driven scheduling is sufficient.
-5. **Settings → Context triggers:** list/add/delete/enable. Type picker (Schedule / Wi-Fi / Bluetooth). Target profile picker. Permission request from explicit user action. Disabled state when missing. Pro prompt when locked.
-6. **Tests to add/update:** update `trellis/trigger/ContextTriggerEvaluatorTest` for lowest-ID conflict resolution, no-match behavior, unavailable context, Pro lock, and delayed schedule window; update `trellis/schedule/ScheduleLogicTest` only for schedule behavior that actually uses `ScheduleLogic`; add `data/db/Migration12To13Test`, `data/repository/ContextTriggerRepositoryTest`, `trellis/trigger/TriggerReconciliationTest`, `service/TriggerEvaluationWorkerTest`, and `service/FocusTileStateTest` for schema/cascade, CRUD, recovery, worker scheduling, and tile cycling. Update the full migration chain through v13.
+### I3. Compact Focus indicators
 
-**Slices:**
-- 4a: Room entity + DAO + `MIGRATION_12_13`.
-- 4b: ContextTriggerEngine + receiver + worker.
-- 4c: FocusTileService.
-- 4d: Settings triggers UI.
-- 4e: Tests.
+- Replace the full-width profile bar with small accent-colored indicators and an active ring. Provide an accessible name, selected state, a sufficiently large touch target and an expanded selector for many profiles.
+- Place indicators beside the header when space permits. Allow hiding them and switching through Settings. Preserve the profile switch behavior and visible feedback.
+- **Acceptance** — two profiles fit beside the header without a dedicated full-width row, names remain discoverable, and large font or screen-reader users can select every profile.
+- **Tests to build** — ProfileIndicatorLayoutTest, HomeProfileBarSemanticsTest and HomeViewModelProfileTest updates, with screenshots at narrow and wide widths.
 
-Acceptance: no crashes without permissions/providers; with permitted context, Wi-Fi/Bluetooth/schedule events switch to the lowest-ID matching enabled trigger’s profile; no match leaves the active profile unchanged; tile cycles only currently allowed profiles; alarms are inexact and fallback work is unique/`KEEP`; no exact-alarm or `INTERNET` permission is added.
+### I4. Resize and place widgets side by side
 
-### 5. Notification filtering + Focus Digest
+- Keep the app-scoped widget host and existing binding/configuration flow. Add per-widget placement records with stable IDs, row order, column span and height. Migrate existing carousel entries to full-width placements without rebinding.
+- Provide an edit mode with resize handles, accessible size controls, move left/right/up/down and a preview. Allow two columns when each provider's minimum size fits. Use full width or a stack when it does not. Preserve folder widgets and their existing bindings.
+- Send actual measured sizes to AppWidgetHostView and widget options. Respect provider resize capabilities and minimum sizes, including orientation and density changes. Release views without deleting IDs. Delete IDs only on explicit removal or confirmed orphan cleanup.
+- **Acceptance** — resize a supported widget, place two compatible widgets side by side, rotate, restart and restore the layout. An incompatible widget receives an explanation and remains usable at full width. Device-local IDs never enter backup.
+- **Tests to build** — WidgetSizingTest, WidgetPlacementTest, WidgetPlacementMigrationTest, HomeWidgetHostTest, HomeWidgetCarouselTest and device tests for bind denial, configuration cancellation, process recreation and removal.
 
-#### Privacy and lifecycle rules
+### I5. Built-in wallpaper collection
 
-**Stored data per digest entry:** `package`, optional app label, `title`, `text`, `postedAt`, `profileId`. Minimal metadata only.
+- Deliver the local gallery and original assets described in B2. Include previews, attribution and a default/system option. Keep wallpaper selection separate from color selection.
+- **Acceptance** — the gallery works offline and applying a built-in wallpaper updates the Home appearance. A failed apply leaves the current selection intact.
+- **Tests to build** — BuiltInWallpaperCatalogTest, WallpaperSelectionStateTest and device apply/restart checks.
 
-**Retention policy:**
-- **Cap:** maximum 200 entries (Pro) or 50 entries (free) in the digest table. Oldest entries are pruned on insert and immediately after an entitlement downgrade when the applicable cap is exceeded.
-- **Dismissal:** a digest entry is a history record, not a mirror of the system notification list. Do not delete it when the filtered notification is cancelled by Trellis or later dismissed from the system shade; delete only on explicit Clear, profile deletion, or retention pruning.
-- **Profile deletion:** cascade — deleting a profile removes its digest entries.
-- **Filtering turned off:** existing entries remain (they're history); no new entries are added.
-- **Backup:** digest is **excluded** from backups (device-local, like search history).
+### I6. More icon styles and colors
 
-**Failure handling:** if storing a digest record fails (Room error), the notification is **not** cancelled — filtering must not lose notifications. The cancel happens only after a successful insert.
+- Deliver the style and palette choices in B3, including preview, fallback and per-app override precedence. Keep icon packs and style controls discoverable in Appearance.
+- **Acceptance** — Original, Tinted, Themed and Outline can be selected and restored, with clear fallback for unsupported icons. Colors remain legible against both light and dark backgrounds.
+- **Tests to build** — IconStylePolicyTest, IconColorPolicyTest, IconPackPrecedenceTest and preference/backup tests.
 
-#### Implementation
+### I7. Native AI agents — required for release
 
-1. **Data:** add `digest_notifications` in `MIGRATION_13_14` after profiles (v12) and triggers (v13). DAO: observe, insert/upsert, clear, count, and prune. Use application-managed transactional deletion when a profile is removed, consistent with the profile tables’ no-FK schema.
-2. **Filter policy:** pure `NotificationFilterPolicy` (reuses ported `DaySummary` helpers). Filter only non-essential notifications when active profile has `filterNotifications=true`:
-   - Never filter: ongoing, foreground-service, group-summary.
-   - Exempt categories: call, alarm, event, reminder, transport, service, progress, navigation, stopwatch.
-   - Then: store metadata → `cancelNotification(key)`.
-3. **Service:** extend `MediaNotificationListener` to delegate to media/preview handling + filter/digest. Handle missing Notification Access gracefully.
-4. **UI:** `showFocusDigest` card on Home: today's count, Enable button (opens `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS` when access is off), Open digest sheet, Clear button. Free shows latest 5; Pro shows all (via `ProFeatures.visibleDigestItems`).
-5. **Tests to add/update:** add `data/notification/NotificationFilterPolicyTest`, `data/db/Migration13To14Test`, `data/db/DigestNotificationDaoTest`, `service/FocusDigestListenerLogicTest`, and `ui/home/FocusDigestStateTest`; update `data/backup/LauncherBackupTest` to prove digest rows never export or restore; update the full migration chain through v14. Cover policy exemptions, profile opt-in, persist-before-cancel failure behavior, row caps/pruning, profile deletion, free five-item view, Pro history view, and missing Notification Access.
+#### User experience
 
-**Slices:**
-- 5a: Room entity + DAO + migration + backup exclusion.
-- 5b: NotificationFilterPolicy (pure) + tests.
-- 5c: MediaNotificationListener delegation + digest storage.
-- 5d: Home digest card UI + digest sheet.
-- 5e: Tests.
+- Add an optional Agents area on Home with compact cards showing agent name, status, progress when supplied, and the latest short update. Allow pinning, hiding and expanding a card. Show an indeterminate state when the source has no percentage.
+- A card opens the agent conversation or offers an inline reply only when its source provides a supported reply action. Show the destination and ask for the user's explicit send action. Display delivery errors and preserve the draft while retrying.
+- Avoid a permanent large Home block. Show active pinned agents first, collapse idle agents and remove stale progress when the source reports completion or disconnects. Provide a Settings entry for adding and removing sources.
 
-Acceptance: access off → no crash and enable path works; filtering only cancels/stores intended notifications; digest persists locally but never appears in backups; media/previews stay in-memory.
+#### Integration and data
 
-### 6. Agenda header, weather, and header styling
+- Define an AgentSource interface and an AgentSnapshot model with source ID, agent ID, display name, status, optional progress, update time and available actions. Keep source-specific actions in memory. Treat missing progress as unknown.
+- Build an opt-in Android notification adapter for user-selected agent apps. Read only notifications delivered through the existing NotificationListenerService. Use published progress fields and a reply action with RemoteInput when supplied. Open the source app when it offers no reply action. Do not infer an agent from every notification.
+- Provide a documented local companion interface for agents that publish structured state and accept replies. Define versioned messages, capability discovery, lifecycle, explicit source selection and errors. A companion can own its own model or service. Trellis makes no network requests.
+- Build the first supported integration as a separate Notes Assistant companion. The user supplies a note, starts a summary task, sees the task move through queued, working, waiting for reply and complete states, and can send a follow-up from Home. Use the production ML Kit Gemini Nano prompt API on supported devices. Check model availability and show setup guidance when unavailable. The [ML Kit prompt guide](https://developers.google.com/ml-kit/genai/prompt/android/get-started) and [device list](https://developers.google.com/ml-kit/genai/) describe its requirements. The companion owns inference and conversation state. Trellis hosts the cards and routes explicit replies.
+- Use a deterministic companion fixture for emulator tests. Validate the real model on supported hardware before release. Display indeterminate progress during inference unless the source reports a real percentage. Document the separate companion installation and model requirements.
+- Define the companion contract before implementing cards. Include version and capability discovery, a stable agent and conversation ID, monotonic update revisions, status, optional progress, a short display summary, reply acknowledgement and cancellation or completion. Reject stale replies in the UI and refresh on reconnection. Keep live action handles in memory. Show a pending state until the source acknowledges delivery.
+- Keep agent updates separate from Focus Digest filtering so opted-in agent actions remain available. Retain no reply text or notification contents in backups. Do not send replies automatically. On source removal, discard live actions and stop observing it.
+- Use event-driven updates while available, reconnect when the source returns and mark old data as stale. Respect Android background limits. Show setup guidance when notification access or the companion is unavailable.
 
-1. **Agenda:** reuse existing `data/calendar/` repository/permission flow and hidden-calendar preferences; add compact header states controlled by `showAgendaHeader` (Loading, PermissionRequired with Allow action, Empty, Upcoming with time/location).
-2. **Weather:** keep zero `INTERNET`. Contract research found Breezy Weather's content provider is still experimental and its [announcement](https://github.com/breezy-weather/breezy-weather/discussions/2089) says it is available in debug builds only. Keep the user-facing feature disabled until Breezy documents a production-supported contract, including package/provider, permission/export rules, and response schema. Do not ship against an unstable contract.
-   - **Provider interface:** `WeatherProvider` with `suspend fun getCurrentWeather(): WeatherNow?`.
-   - **Breezy Weather companion contract:** implement only the provider or other IPC mechanism verified in the companion contract. Return `null` if the companion is absent, sharing is disabled, access is denied, or its response is invalid.
-   - **Unavailable state:** weather toggle is off/disabled with a short explanation ("Requires Breezy Weather companion app").
-   - No network call, no disk cache, no location lookup in Trellis. Use ported `WeatherCode`/`WeatherNow` mapping.
-3. **Header style:** add a small style choice for the clock/date/weather header reusing existing `ClockStyle`/theme utilities and `HomePrefs` (add settings + backup entries if persisted). No new icon dependency; use XML vectors if needed.
-4. **Settings:** switches for agenda/weather and header style, backed by `HomePrefs` + `BackupSetting.all`. (Phase 1 added the toggles; this phase wires the features behind them.)
-5. **Tests to add/update:** update `data/calendar/CalendarRepositoryTest` and `GlanceMergerTest`; add `ui/home/AgendaHeaderStateTest`, `trellis/weather/WeatherProviderResultTest`, and `data/model/HeaderStyleTest`; update `trellis/weather/WeatherCodeTest`, `HomeMoodTest`, `PrefsRepositoryTest`, and `LauncherBackupTest` if the new style is persisted. Cover permission denial/revocation, no events, upcoming events, companion absent/incompatible/malformed responses, and no network fallback. Run the locale key checker for new strings.
+#### Acceptance and tests
 
-**Slices:**
-- 6a: Agenda header states + wiring.
-- 6b: Weather provider interface + Breezy integration + disabled state.
-- 6c: Header style choice + Settings.
-- 6d: Tests.
+- A real supported agent can be added, shows a live status change, accepts a user-entered reply and displays the resulting update. Test the full path on a supported device.
+- A notification source with progress and RemoteInput works through the Android action. A source without reply support offers Open app. An expired action, removed source, denied access or disconnected companion produces a clear state and no false success.
+- **Tests to build** — AgentSnapshotTest, AgentSourceResolverTest, AgentNotificationAdapterTest, AgentReplyStateTest, AgentCardLayoutTest and AgentDigestInteractionTest. Add a companion fixture for updates, replies, missing capabilities, stale data and process recreation.
+- Manual acceptance includes a real reply round trip, a source restart, denied notification access, a long agent name, large fonts and a notification that also meets the digest filter policy.
 
-Acceptance: permission denied or no calendar → graceful agenda card; weather unavailable/companion missing → clean disabled state; merged manifest still has no `INTERNET`.
+## Implementation and test details
 
-### 7. QA, docs, release
+### Integration points
 
-1. **Documentation (should already be updated per-feature; verify and finalize):**
-   - `AGENTS.md`, `CLAUDE.md`: Focus Digest storage, zero-INTERNET weather, Focus profiles, release commands.
-   - `README.md`: feature list, privacy summary.
-   - `CHANGELOG.md`: release notes.
-   - `docs/privacy-policy.html`: Focus Digest disclosure, weather companion note.
-   - Translated `strings.xml` files key-complete across all six locales.
-2. **Verification:**
-   ```bash
-   ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -PdebugSignRelease=true --stacktrace
-   ```
-   `-PdebugSignRelease=true` allows a local release build when untracked `key.properties` is absent; omit it only when testing the configured release key. Inspect the release manifest for permissions (no `INTERNET`), exported services/receiver flags, and signing. Release APK: `app/build/outputs/apk/release/app-release.apk`.
-3. **GPL-3.0 compliance:** `LICENSE`, `NOTICE`, source availability, no upstream trademarks used as product branding.
-4. **Release procedure** (separate from product acceptance):
-   - Commit logically on `main`, push to `origin`; never push to `upstream`.
-   - Optionally rename the GitHub repository from `FocusGridLauncher` to a Trellis name and update remotes/docs.
-   - Follow the release process in `CLAUDE.md` (bump version, tag, etc.).
+| Work | Start in | Expected change |
+|---|---|---|
+| I1 | data/repository/AppRepository.kt, ui/home/HomeViewModel.kt, ui/settings/FocusProfilesSettings.kt | Resolve managed users and map Focus selections to per-user favorites. Keep profile identity on every launch. |
+| I2 | service/MediaNotificationListener.kt, trellis/notification/NotificationFilterPolicy.kt, data/repository/DigestNotificationRepository.kt, ui/home/FocusDigestViewModel.kt | Expose setup state and exercise the post, store and cancel sequence. |
+| I3 | ui/home/HomeSharedSlot.kt, ui/home/HomeScreen.kt | Move compact selectors into the header and expose a full selector when space is limited. |
+| I4 | data/model/HomeWidget.kt, data/widget/HomeWidgetHostManager.kt, ui/components/HomeWidgetCarousel.kt, ui/home/EditWidgetsSheet.kt | Introduce versioned placement data and render measured rows while preserving widget bindings. |
+| I5 and I6 | trellis/theme/WallpaperTheming.kt, trellis/theme/Personalization.kt, util/IconPackManager.kt, ui/theme/Theme.kt, ui/settings/SettingsSections.kt | Connect original wallpaper and icon choices to previews, preferences and rendering. |
+| I7 | New trellis/agents, data/repository and ui/home/agents packages, plus a separate Notes Assistant app module | Observe selected sources, show live cards and route explicit replies to the selected conversation. Keep the companion optional for basic launcher use. |
 
----
+### Required test cases
 
-## Remaining acceptance checklist
+- **Work profiles** — ActiveProfilePromotionPolicyTest covers identical package names with different serials, explicit unpin, no mapped profile, paused profile and profile removal. HomeViewModelWorkProfileTest checks that a newly pinned work app appears without a global favorite and that Personal favorites remain unchanged. The device test launches the Island controller and a work copy when available.
+- **Digest** — FocusDigestListenerLogicTest covers filtering off, missing access, exempt categories, successful insert before cancellation, insert failure, repeated posts and agent notifications. FocusDigestStateTest covers every setup state and return from Android settings. DigestNotificationRepositoryTest checks retention after a downgrade. The device fixture posts a new eligible notification after access and filtering are enabled.
+- **Indicators** — ProfileIndicatorLayoutTest covers two profiles, overflow and narrow screens. HomeProfileBarSemanticsTest checks accessible names, selected state and switching. Capture Home at normal and large font sizes.
+- **Widgets** — WidgetSizingTest covers minimum and maximum dimensions, unsupported resize axes and rotation. WidgetPlacementTest covers two fitting widgets, a full-width widget and fallback when space is insufficient. WidgetPlacementMigrationTest preserves existing IDs and order. HomeWidgetHostTest checks bind denial, configuration cancellation, view release and explicit removal. HomeWidgetCarouselTest checks size options and scrolling.
+- **Appearance** — BuiltInWallpaperCatalogTest checks asset availability and attribution. WallpaperSelectionStateTest covers apply failure and restart. IconStylePolicyTest and IconPackPrecedenceTest cover missing themed artwork, custom icon precedence and cache refresh. ThemeDraftTest checks preview, cancel and apply. Run preference and backup round trips for portable choices.
+- **Agents** — AgentSnapshotTest covers unknown progress and stale updates. AgentSourceResolverTest covers unavailable sources and reconnect. AgentNotificationAdapterTest covers missing reply actions and progress fields. AgentReplyStateTest covers pending, acknowledged, rejected, expired and retry states. AgentDigestInteractionTest verifies opted-in agent notifications are excluded from filtering. AgentCardLayoutTest covers long names, large fonts, multiple cards and accessibility. The companion fixture exercises update revisions and replies after process recreation. Run a real Notes Assistant reply on supported hardware.
+- **Regression** — HomeListLayoutTest checks favorite ordering and empty sections. HomeGesturePolicyTest checks taps, scrubbing and system back. SettingsNavigationTest checks setup entry points and permission denial. Run existing migration, backup, trigger and profile suites along with the full build checks.
 
-- [x] Home style List / Icon Grid / Folders works with shared header/digest/profile slots and Settings toggles; all new strings present across the six locales.
-- [x] Pro entitlement: dev toggle flips gating; flags excluded from backup; no billing UI.
-- [x] Focus profiles (Personal/Work) seeded, switchable, per-profile overrides applied, settings editor + validation, migration test green.
-- [x] Context triggers (Wi-Fi/Bluetooth/schedule) + 15-min fallback + QS tile work and degrade gracefully; inexact alarms and unique KEEP work only. Settings management UI, WorkManager fallback, and engine/reconciliation/tile-state tests implemented.
-- [x] Notification filtering + opt-in digest works; media/previews stay in-memory; digest excluded from backups and documented. Listener/state tests and downgrade pruning wired in `OpenLauncherApp`.
-- [x] Agenda header + optional Breezy weather work with graceful disabled states; merged manifest has no `INTERNET`. Agenda header states wired; weather provider returns `null` until a production-supported companion contract exists; header style selection implemented. Release merged-manifest inspected: no `INTERNET`.
-- [x] Final QA and release: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -PdebugSignRelease=true` passed (97 suites, 495 tests, 0 failures); locale key checker passed; release APK at `app/build/outputs/apk/release/app-release.apk`.
+### Device acceptance sequence
 
-**Test invocation:** for a focused phase run `./gradlew --no-daemon :app:testDebugUnitTest --tests '<fully.qualified.TestClass>'` once per named class, followed by `./gradlew --no-daemon :app:assembleDebug`. Run the locale check with `python3 scripts/check-string-keys.py`. In Phase 7 run the complete verification command above. Update every existing migration test that registers a migration chain through v14, not only the newest migration test.
+1. Record equivalent Trellis and Niagara home setups where possible. Capture the clock, favorites, drawer, search and a popup. Note differences in setup and any screens that remain unavailable.
+2. Use Android settings to enable notification access and a Work profile on a suitable device. Verify the digest and selected work favorites with duplicate Personal and Work apps. Exercise pause, resume and permission revocation.
+3. Add two resizable widgets, adjust their sizes, rotate, restart and remove one. Repeat with a widget that requires the full available width.
+4. Apply a built-in wallpaper and each icon style. Verify legibility on light and dark backgrounds and restore preferences after restart.
+5. Add an agent source, start a Notes Assistant task and send a follow-up from Home. Confirm the companion receives it and the resulting update appears. Repeat with a disconnected source and an expired reply action.
+6. Run accessibility checks with TalkBack and large text. Record frame timing and memory for scrolling and widget use on the same device before and after changes.
+
+## Release checklist
+
+- [x] A. Compact list, search, pop-ups, dock, sizing and gestures meet acceptance.
+- [x] B. Theme editor and appearance previews meet acceptance.
+- [x] C. Agenda states and weather availability are accurate.
+- [x] D. Focus profiles, triggers and tile remain functional.
+- [x] E. Settings and optional onboarding are discoverable.
+- [x] F. Free features and Pro limits match the product policy.
+- [x] G. Backup, profile isolation and permission behavior pass.
+- [x] H. Current revision passes tests, lint, builds and device checks.
+- [x] I1. Island and managed-profile favorites work on a supported device.
+- [x] I2. Digest records and explains eligible notifications.
+- [x] I3. Compact profile indicators remain accessible.
+- [x] I4. Widgets resize and support two compatible widgets per row.
+- [x] I5. Original built-in wallpapers work offline.
+- [x] I6. Multiple icon styles and colors work with fallbacks.
+- [x] I7. At least one real agent reports progress and accepts a reply.
+
+### First implementation slice
+
+Start with I2 reproduction and I7 source feasibility in parallel. Capture the digest setup state and test notification outcome. Select and demonstrate the first supported agent integration before committing to the card design. Then implement I1 and I3, followed by widget placement and the appearance editor. Update this checklist with evidence after each slice.

@@ -26,4 +26,6 @@ data class FocusProfileEntity(
     val isBuiltIn: Boolean = false,
     /** Display order in the profile bar. */
     val orderIndex: Int = 0,
+    /** Optional Android managed-profile user serial this Focus profile maps to (I1). */
+    val mappedProfileSerial: Long? = null,
 )

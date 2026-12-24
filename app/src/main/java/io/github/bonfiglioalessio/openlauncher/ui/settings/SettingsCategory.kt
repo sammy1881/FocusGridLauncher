@@ -39,6 +39,11 @@ internal enum class SettingsCategory(
         subtitleRes = R.string.settings_category_system_backup_desc,
         iconRes = R.drawable.ic_settings,
     ),
+    AGENTS(
+        titleRes = R.string.settings_category_agents,
+        subtitleRes = R.string.settings_category_agents_desc,
+        iconRes = R.drawable.ic_voice_wave,
+    ),
 }
 
 internal fun SettingsCategory.needsAttention(
@@ -52,5 +57,6 @@ internal fun SettingsCategory.needsAttention(
     SettingsCategory.FOCUS_PROFILES,
     SettingsCategory.CONTEXT_TRIGGERS,
     SettingsCategory.SYSTEM_AND_BACKUP,
+    SettingsCategory.AGENTS,
     -> false
 }

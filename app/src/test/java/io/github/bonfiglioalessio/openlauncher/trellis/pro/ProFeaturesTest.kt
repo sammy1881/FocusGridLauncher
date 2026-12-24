@@ -21,6 +21,10 @@ class ProFeaturesTest {
         assertFalse(ProFeatures.canUseFullNotificationDigest(false))
         assertTrue(ProFeatures.canUseFullNotificationDigest(true))
     }
+    @Test fun agentsAndWorkMappingAreFree() {
+        assertTrue(ProFeatures.canUseAgents(false))
+        assertTrue(ProFeatures.canUseWorkProfileMapping(false))
+    }
     @Test fun digestVisibility() {
         assertEquals((1..5).toList(), ProFeatures.visibleDigestItems(false, (1..10).toList()))
         assertEquals((1..10).toList(), ProFeatures.visibleDigestItems(true, (1..10).toList()))

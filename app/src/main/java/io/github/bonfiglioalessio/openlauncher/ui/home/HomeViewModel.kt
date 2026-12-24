@@ -64,6 +64,7 @@ import io.github.bonfiglioalessio.openlauncher.util.AppIconOverride
 import io.github.bonfiglioalessio.openlauncher.data.model.sanitizeCustomAppLabel
 import io.github.bonfiglioalessio.openlauncher.data.widget.HomeWidgetHostManager
 import io.github.bonfiglioalessio.openlauncher.data.widget.WidgetProviderItem
+import io.github.bonfiglioalessio.openlauncher.trellis.model.ActiveProfilePromotionPolicy
 import io.github.bonfiglioalessio.openlauncher.trellis.model.FocusProfilePolicy
 import io.github.bonfiglioalessio.openlauncher.trellis.pro.ProFeatures
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -360,18 +361,29 @@ class HomeViewModel internal constructor(
         folders,
         allFolderApps,
         labeledApps,
-        combine(homeShortcuts, liveShortcuts, activeProfileOverrides) { rows, live, overrides ->
-            Triple(rows, live, overrides)
+        combine(homeShortcuts, liveShortcuts, activeProfileOverrides, activeFocusProfile) { rows, live, overrides, profile ->
+            Quadruple(rows, live, overrides, profile)
         },
-    ) { favs, folderList, fApps, apps, (shortcutRows, live, overrides) ->
+    ) { favs, folderList, fApps, apps, (shortcutRows, live, overrides, activeProfile) ->
         if (apps.isEmpty() && folderList.isEmpty()) emptyList()
-        else applyProfileOverrides(
-            entries = buildHomeEntries(favs, folderList, fApps, apps, shortcutRows, live),
-            overrides = overrides,
-        )
+        else {
+            val base = applyProfileOverrides(
+                entries = buildHomeEntries(favs, folderList, fApps, apps, shortcutRows, live),
+                overrides = overrides,
+            )
+            val promoted = ActiveProfilePromotionPolicy.promotedApps(activeProfile, overrides, apps)
+            if (promoted.isEmpty()) base
+            else {
+                val present = base.mapNotNullTo(HashSet()) { (it as? HomeEntry.App)?.appInfo?.appKey }
+                val extra = promoted.filterNot { it.appKey in present }
+                if (extra.isEmpty()) base else extra.mapIndexed { index, app -> HomeEntry.App(position = index, appInfo = app) } + base
+            }
+        }
     }
         .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private data class Quadruple<out A, out B, out C, out D>(val a: A, val b: B, val c: C, val d: D)
 
     private fun applyProfileOverrides(
         entries: List<HomeEntry>,

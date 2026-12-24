@@ -10,6 +10,7 @@ import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_10_11
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_11_12
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_12_13
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_13_14
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_14_15
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_5_6
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_6_7
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_7_8
@@ -88,7 +89,7 @@ class Migration7To8Test {
         helper.close()
 
         val roomDb = Room.databaseBuilder(context, OpenLauncherDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
             .allowMainThreadQueries()
             .build()
 

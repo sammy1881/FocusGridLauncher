@@ -13,6 +13,10 @@ import io.github.bonfiglioalessio.openlauncher.data.model.MIN_AREA_TEXT_SP
 import io.github.bonfiglioalessio.openlauncher.data.model.MIN_TEXT_SCALE_PERCENT
 import io.github.bonfiglioalessio.openlauncher.data.model.WIDGET_CORNER_RADIUS_AUTO
 import io.github.bonfiglioalessio.openlauncher.data.model.WidgetCarouselHeight
+import io.github.bonfiglioalessio.openlauncher.data.model.parseAgentKeyList
+import io.github.bonfiglioalessio.openlauncher.data.model.parseAgentSourceList
+import io.github.bonfiglioalessio.openlauncher.data.model.serializeAgentKeyList
+import io.github.bonfiglioalessio.openlauncher.data.model.serializeAgentSourceList
 import io.github.bonfiglioalessio.openlauncher.data.repository.PrefsRepository
 import io.github.bonfiglioalessio.openlauncher.util.AppFontPreset
 import io.github.bonfiglioalessio.openlauncher.util.BUILTIN_OUTLINE_ICON_PACK
@@ -72,6 +76,8 @@ sealed class BackupSetting(val name: String) {
             Flag(PrefsRepository.SHOW_WEATHER_HEADER),
             Flag(PrefsRepository.SHOW_FOCUS_DIGEST),
             Flag(PrefsRepository.SHOW_FOCUS_PROFILES_BAR),
+            Flag(PrefsRepository.AGENT_COMPANION_ENABLED),
+            Flag(PrefsRepository.SHOW_AGENTS_ON_HOME),
             // ACTIVE_FOCUS_PROFILE_ID is deliberately excluded: profile rows are not backed up,
             // so a restored integer id could refer to a different or missing profile on the target
             // device. The repository re-resolves the active profile against local rows.
@@ -131,6 +137,23 @@ sealed class BackupSetting(val name: String) {
             Choice(PrefsRepository.ICON_PACK_PACKAGE) { id ->
                 id.trim().takeIf { it == BUILTIN_OUTLINE_ICON_PACK || isPlausiblePackageName(it) }
             },
+            Choice(PrefsRepository.AGENT_NOTIFICATION_SOURCES) { raw ->
+                serializeAgentSourceList(parseAgentSourceList(raw)).takeIf { it.isNotEmpty() }
+            },
+            Choice(PrefsRepository.AGENT_PINNED_AGENTS) { raw ->
+                serializeAgentKeyList(parseAgentKeyList(raw)).takeIf { it.isNotEmpty() }
+            },
+            Choice(PrefsRepository.AGENT_HIDDEN_AGENTS) { raw ->
+                serializeAgentKeyList(parseAgentKeyList(raw)).takeIf { it.isNotEmpty() }
+            },
+            Choice(PrefsRepository.SELECTED_WALLPAPER_ID) { id -> id.trim().takeIf { it.isNotBlank() } },
+            Choice(PrefsRepository.ICON_STYLE) { id ->
+                io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle.entries.firstOrNull { it.name == id }?.name
+            },
+            Choice(PrefsRepository.ICON_ACCENT_MODE) { id ->
+                io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode.entries.firstOrNull { it.id == id }?.id
+            },
+            // WIDGET_PLACEMENTS_RAW deliberately excluded: device-local widget IDs stay device-local.
         )
     }
 }

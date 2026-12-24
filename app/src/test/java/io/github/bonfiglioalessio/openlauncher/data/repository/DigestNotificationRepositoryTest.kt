@@ -61,6 +61,39 @@ class DigestNotificationRepositoryTest {
     }
 
     @Test
+    fun `contains and storedKeys deduplicate repeated notification keys`() = runTest {
+        val repo = createRepository()
+        repo.record(
+            DigestNotificationEntity(
+                notificationKey = "same",
+                packageName = "pkg",
+                appLabel = null,
+                title = "t",
+                text = null,
+                postedAt = 1L,
+                profileId = 1,
+            ),
+            isPro = false,
+        )
+        repo.record(
+            DigestNotificationEntity(
+                notificationKey = "same",
+                packageName = "pkg",
+                appLabel = null,
+                title = "updated",
+                text = null,
+                postedAt = 2L,
+                profileId = 1,
+            ),
+            isPro = false,
+        )
+        assertEquals(1, repo.observeLatest().first().size)
+        assertEquals("updated", repo.observeLatest().first().first().title)
+        assertEquals(true, repo.contains("same"))
+        assertEquals(setOf("same"), repo.storedKeys())
+    }
+
+    @Test
     fun `pruneForEntitlement enforces free cap after downgrade`() = runTest {
         val repo = createRepository()
         repo.recordMany(60, isPro = true)

@@ -6,6 +6,7 @@ import io.github.bonfiglioalessio.openlauncher.util.AppIconCache
 import io.github.bonfiglioalessio.openlauncher.util.AppLocale
 import io.github.bonfiglioalessio.openlauncher.util.CrashHandler
 import io.github.bonfiglioalessio.openlauncher.util.ShortcutIconCache
+import io.github.bonfiglioalessio.openlauncher.data.repository.AgentRepository
 import io.github.bonfiglioalessio.openlauncher.data.repository.DigestNotificationRepository
 import io.github.bonfiglioalessio.openlauncher.data.repository.EntitlementRepository
 import io.github.bonfiglioalessio.openlauncher.data.repository.FocusProfileRepository
@@ -24,6 +25,7 @@ class OpenLauncherApp : Application() {
     @Inject lateinit var focusProfileRepository: FocusProfileRepository
     @Inject lateinit var digestNotificationRepository: DigestNotificationRepository
     @Inject lateinit var entitlementRepository: EntitlementRepository
+    @Inject lateinit var agentRepository: AgentRepository
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))
@@ -41,6 +43,7 @@ class OpenLauncherApp : Application() {
             }
         }
         contextTriggerEngine.start()
+        agentRepository.start()
         Thread.setDefaultUncaughtExceptionHandler(
             CrashHandler(this, Thread.getDefaultUncaughtExceptionHandler())
         )

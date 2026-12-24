@@ -104,11 +104,12 @@ object AppIconCache {
         if (builtInOutlineEnabled) BUILTIN_OUTLINE_ICON_PACK else activeIconPack?.packageName
 
     /** A picked icon gets its own entry, so switching back to the default needs no eviction. */
+    @Volatile var iconStyleKey: String = "original|wallpaper"
     private fun key(packageName: String, userSerialNumber: Long, sizePx: Int, iconOverrideId: String? = null): String =
         if (iconOverrideId == null) {
-            "$packageName|$userSerialNumber|$sizePx"
+            "$packageName|$userSerialNumber|$sizePx|$iconStyleKey"
         } else {
-            "$packageName|$userSerialNumber|$sizePx|$iconOverrideId"
+            "$packageName|$userSerialNumber|$sizePx|$iconOverrideId|$iconStyleKey"
         }
 
     fun getIfCached(

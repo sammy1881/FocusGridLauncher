@@ -26,7 +26,7 @@ import io.github.bonfiglioalessio.openlauncher.data.model.TodoTask
         ContextTriggerEntity::class,
         DigestNotificationEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class OpenLauncherDatabase : RoomDatabase() {

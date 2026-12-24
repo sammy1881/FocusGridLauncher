@@ -13,8 +13,11 @@ object NotificationFilterPolicy {
         isForegroundService: Boolean,
         isGroupSummary: Boolean,
         category: String?,
+        isAgentSource: Boolean = false,
+        hasAccess: Boolean = true,
     ): Boolean {
-        if (!profileFilteringEnabled || isOwnNotification || isOngoing || isForegroundService || isGroupSummary) return false
+        if (!hasAccess || !profileFilteringEnabled || isAgentSource) return false
+        if (isOwnNotification || isOngoing || isForegroundService || isGroupSummary) return false
         return category?.lowercase() !in exemptCategories
     }
 }

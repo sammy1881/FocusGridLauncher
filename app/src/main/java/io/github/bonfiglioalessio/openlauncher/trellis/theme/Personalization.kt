@@ -31,7 +31,8 @@ enum class ClockColorSource(val label: String) {
 enum class IconStyle(val label: String, val description: String) {
     ORIGINAL("Original", "App icons as provided by the system or icon pack"),
     TINTED("Tinted", "App icon on a wallpaper-tinted tile"),
-    THEMED("Themed", "Monochrome glyph tinted from the wallpaper");
+    THEMED("Themed", "Monochrome glyph tinted from the wallpaper"),
+    OUTLINE("Outline", "Outline glyph on a clear tile");
 
     companion object {
         fun fromKey(key: String?, fallback: IconStyle = ORIGINAL): IconStyle =
@@ -126,4 +127,35 @@ object IconTheming {
         val glyph = WallpaperTheming.ensureContrastOn(best, tile, 4.5)
         return IconColors(tile, tileAlt, glyph)
     }
+}
+/** Precedence: per-app override > selected pack > selected style. */
+object IconStylePolicy {
+    fun resolve(perAppOverride: Boolean, packSelected: Boolean, style: IconStyle): String = when {
+        perAppOverride -> "override"
+        packSelected -> "pack"
+        style == IconStyle.ORIGINAL -> "original"
+        else -> style.name.lowercase()
+    }
+    fun fallbackForMissingMonochrome(style: IconStyle): String = when (style) {
+        IconStyle.THEMED, IconStyle.OUTLINE -> "original"
+        else -> style.name.lowercase()
+    }
+    fun cacheKey(style: IconStyle, accentMode: String): String = "${style.name.lowercase()}|$accentMode"
+}
+
+enum class IconAccentMode(val id: String) {
+    WALLPAPER("wallpaper"), SYSTEM("system"), CUSTOM("custom");
+    companion object {
+        fun fromId(id: String?): IconAccentMode = entries.firstOrNull { it.id == id } ?: WALLPAPER
+    }
+}
+
+object IconColorPolicy {
+    fun accentArgb(mode: IconAccentMode, swatch: WallpaperSwatch, customArgb: Int, systemArgb: Int): Int = when (mode) {
+        IconAccentMode.WALLPAPER -> swatch.primaryArgb
+        IconAccentMode.SYSTEM -> systemArgb
+        IconAccentMode.CUSTOM -> customArgb
+    }
+    fun legibleAccent(mode: IconAccentMode, swatch: WallpaperSwatch, customArgb: Int, systemArgb: Int, backgroundArgb: Int): Int =
+        WallpaperTheming.ensureContrastOn(accentArgb(mode, swatch, customArgb, systemArgb), backgroundArgb, 4.5)
 }
