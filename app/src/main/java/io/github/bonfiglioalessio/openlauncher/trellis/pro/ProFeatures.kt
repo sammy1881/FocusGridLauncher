@@ -1,49 +1,38 @@
 package io.github.bonfiglioalessio.openlauncher.trellis.pro
 
 /**
- * Central Free-vs-Pro feature gate (ported from the old FocusGrid launcher).
+ * Central Free-vs-Pro feature gate for Trellis additions only.
  *
- * Free core:
+ * Product rule: existing OpenLauncher features stay free (icon packs, widgets, full screen,
+ * custom icons, swipe-up gestures, fuzzy search, agenda header). Pro gates only Trellis
+ * additions:
+ *
+ * Free:
  *  - 2 focus profiles ("Personal" and "Work")
- *  - Up to 6 pinned apps, swipe-up gestures, fuzzy app search, agenda header
  *  - Notification filtering + latest 5 digest entries
  *
  * Pro (lifetime purchase or the local Developer / Sideload unlock):
  *  - Unlimited focus profiles
  *  - Automated context triggers (schedule, Wi-Fi SSID, Bluetooth)
- *  - Unlimited pinned apps and full notification digest history
- *
- * Upstream OpenLauncher features stay free unless explicitly gated by the product owner.
+ *  - Full notification digest history
  */
 object ProFeatures {
     const val PRO_PRODUCT_ID = "pro_lifetime_unlock"
     const val MAX_FREE_PROFILES = 2
-    const val MAX_FREE_PINNED_APPS = 6
     const val FREE_DIGEST_HISTORY_LIMIT = 5
 
     /** Effective entitlement = store purchase OR local developer/sideload unlock. */
     fun isProUnlocked(playEntitled: Boolean, devUnlock: Boolean): Boolean = playEntitled || devUnlock
 
+    /** Free users get [MAX_FREE_PROFILES] profiles; Pro users get unlimited. */
     fun canCreateProfile(isPro: Boolean, currentProfileCount: Int): Boolean =
         isPro || currentProfileCount < MAX_FREE_PROFILES
 
-    fun canPinMoreApps(isPro: Boolean, currentPinnedCount: Int): Boolean =
-        isPro || currentPinnedCount < MAX_FREE_PINNED_APPS
-
+    /** Automated context triggers are Pro-only. */
     fun canUseAutomatedTriggers(isPro: Boolean): Boolean = isPro
 
-    fun canUseIconPacks(isPro: Boolean): Boolean = isPro
-
+    /** Full digest history is Pro; free users see the latest [FREE_DIGEST_HISTORY_LIMIT]. */
     fun canUseFullNotificationDigest(isPro: Boolean): Boolean = isPro
-
-    /** Home-screen widgets (AppWidgetHost board) are Pro-only. */
-    fun canUseWidgets(isPro: Boolean): Boolean = isPro
-
-    /** Wallpaper-derived custom icon styles (Tinted/Themed) are Pro-only. */
-    fun canUseCustomIcons(isPro: Boolean): Boolean = isPro
-
-    /** Full-screen home (hide status bar) is Pro-only. */
-    fun canHideStatusBar(isPro: Boolean): Boolean = isPro
 
     /** Free users can browse only the most recent [limit] digest entries. */
     fun <T> visibleDigestItems(

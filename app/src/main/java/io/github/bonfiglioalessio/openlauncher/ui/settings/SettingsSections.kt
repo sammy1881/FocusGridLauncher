@@ -555,6 +555,11 @@ internal fun HomeSettingsContent(
     onOpenInlineNotificationsDialog: () -> Unit,
     onHomeLayoutModeChange: (HomeLayoutMode) -> Unit,
     onGridColumnsChange: (Int) -> Unit,
+    onShowAgendaHeaderChange: (Boolean) -> Unit,
+    onShowWeatherHeaderChange: (Boolean) -> Unit,
+    onShowFocusDigestChange: (Boolean) -> Unit,
+    onShowFocusProfilesBarChange: (Boolean) -> Unit,
+    onHeaderStyleChange: (io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.settings_section_home_style))
     Text(
@@ -658,6 +663,85 @@ internal fun HomeSettingsContent(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
+                }
+            }
+        }
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    SectionHeader(stringResource(R.string.settings_section_home_features))
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_agenda_header),
+        subtitle = stringResource(R.string.settings_show_agenda_header_desc),
+        checked = homePrefs.showAgendaHeader,
+        onCheckedChange = onShowAgendaHeaderChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_weather_header),
+        subtitle = stringResource(R.string.settings_show_weather_header_unavailable),
+        checked = homePrefs.showWeatherHeader,
+        onCheckedChange = onShowWeatherHeaderChange,
+        enabled = false,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_focus_digest),
+        subtitle = stringResource(R.string.settings_show_focus_digest_desc),
+        checked = homePrefs.showFocusDigest,
+        onCheckedChange = onShowFocusDigestChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_focus_profiles_bar),
+        subtitle = stringResource(R.string.settings_show_focus_profiles_bar_desc),
+        checked = homePrefs.showFocusProfilesBar,
+        onCheckedChange = onShowFocusProfilesBarChange,
+    )
+    SectionHeader(stringResource(R.string.settings_header_style))
+    Text(
+        text = stringResource(R.string.settings_header_style_desc),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.entries.forEach { style ->
+            val selected = homePrefs.resolvedHeaderStyle == style
+            Surface(
+                onClick = { onHeaderStyleChange(style) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+                contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (style == io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.COMPACT) {
+                                R.string.settings_header_style_compact
+                            } else {
+                                R.string.settings_header_style_standard
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -941,12 +1025,57 @@ internal fun NavigationAndSearchSettingsContent(
 @Composable
 internal fun SystemAndBackupSettingsContent(
     selectedLanguageLabel: String,
+    isPro: Boolean,
+    devProUnlock: Boolean,
+    onDevProUnlockChange: (Boolean) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onRefreshApps: () -> Unit,
     onOpenDefaultLauncher: () -> Unit,
     onOpenLanguageDialog: () -> Unit,
 ) {
+    SectionHeader(stringResource(R.string.settings_section_pro))
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (isPro) R.string.settings_pro_status_pro else R.string.settings_pro_status_free,
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.settings_pro_feature_profiles),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_pro_feature_triggers),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_pro_feature_digest),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SettingsToggle(
+                title = stringResource(R.string.settings_pro_dev_unlock),
+                subtitle = stringResource(R.string.settings_pro_dev_unlock_desc),
+                checked = devProUnlock,
+                onCheckedChange = onDevProUnlockChange,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
     SectionHeader(stringResource(R.string.settings_section_backup))
     SettingsAction(
         title = stringResource(R.string.settings_backup_export),

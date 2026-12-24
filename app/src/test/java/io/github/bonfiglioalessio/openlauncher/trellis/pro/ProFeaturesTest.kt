@@ -14,25 +14,12 @@ class ProFeaturesTest {
         assertTrue(ProFeatures.canCreateProfile(true, 0))
         assertTrue(ProFeatures.canCreateProfile(true, 99))
     }
-    @Test fun pins() {
-        for (n in 0..5) assertTrue(ProFeatures.canPinMoreApps(false, n))
-        assertFalse(ProFeatures.canPinMoreApps(false, 6))
-        assertFalse(ProFeatures.canPinMoreApps(false, 7))
-        assertTrue(ProFeatures.canPinMoreApps(true, 100))
-    }
     @Test fun gates() {
+        // Trellis additions only: automated triggers and full digest history.
         assertFalse(ProFeatures.canUseAutomatedTriggers(false))
         assertTrue(ProFeatures.canUseAutomatedTriggers(true))
-        assertFalse(ProFeatures.canUseIconPacks(false))
-        assertTrue(ProFeatures.canUseIconPacks(true))
         assertFalse(ProFeatures.canUseFullNotificationDigest(false))
         assertTrue(ProFeatures.canUseFullNotificationDigest(true))
-        assertFalse(ProFeatures.canUseWidgets(false))
-        assertTrue(ProFeatures.canUseWidgets(true))
-        assertFalse(ProFeatures.canUseCustomIcons(false))
-        assertTrue(ProFeatures.canUseCustomIcons(true))
-        assertFalse(ProFeatures.canHideStatusBar(false))
-        assertTrue(ProFeatures.canHideStatusBar(true))
     }
     @Test fun digestVisibility() {
         assertEquals((1..5).toList(), ProFeatures.visibleDigestItems(false, (1..10).toList()))
@@ -46,7 +33,6 @@ class ProFeaturesTest {
     @Test fun constantsAndEffectivePro() {
         assertEquals("pro_lifetime_unlock", ProFeatures.PRO_PRODUCT_ID)
         assertEquals(2, ProFeatures.MAX_FREE_PROFILES)
-        assertEquals(6, ProFeatures.MAX_FREE_PINNED_APPS)
         assertFalse(ProFeatures.isProUnlocked(false, false))
         assertTrue(ProFeatures.isProUnlocked(true, false))
         assertTrue(ProFeatures.isProUnlocked(false, true))

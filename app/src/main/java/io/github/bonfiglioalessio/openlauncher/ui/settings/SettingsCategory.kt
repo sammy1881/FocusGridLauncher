@@ -19,6 +19,16 @@ internal enum class SettingsCategory(
         subtitleRes = R.string.settings_category_home_desc,
         iconRes = R.drawable.ic_home,
     ),
+    FOCUS_PROFILES(
+        titleRes = R.string.settings_category_focus_profiles,
+        subtitleRes = R.string.settings_category_focus_profiles_desc,
+        iconRes = R.drawable.ic_person,
+    ),
+    CONTEXT_TRIGGERS(
+        titleRes = R.string.settings_category_context_triggers,
+        subtitleRes = R.string.settings_category_context_triggers_desc,
+        iconRes = R.drawable.ic_bolt,
+    ),
     NAVIGATION_AND_SEARCH(
         titleRes = R.string.settings_category_navigation_search,
         subtitleRes = R.string.settings_category_navigation_search_desc,
@@ -39,6 +49,8 @@ internal fun SettingsCategory.needsAttention(
     SettingsCategory.HOME -> notifAccessMissing
     SettingsCategory.NAVIGATION_AND_SEARCH -> accessibilityMissing || contactsPermissionMissing
     SettingsCategory.APPEARANCE,
+    SettingsCategory.FOCUS_PROFILES,
+    SettingsCategory.CONTEXT_TRIGGERS,
     SettingsCategory.SYSTEM_AND_BACKUP,
     -> false
 }

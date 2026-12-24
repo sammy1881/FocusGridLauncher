@@ -1,160 +1,47 @@
-# AGENTS.md — Trellis Launcher Engineering Guide (OpenLauncher fork)
+# AGENTS.md — Trellis Launcher (OpenLauncher fork)
 
-Canonical reference for AI coding agents working in this repository. Keep [`CLAUDE.md`](CLAUDE.md) and [`README.md`](README.md) aligned with this file.
+## Repo state & identity
 
----
+- Active repo: `/data/Documents/GitHub/FocusGridLauncher`; `origin` = `sammy1881/FocusGridLauncher` (fork), `upstream` = `bonfiglioalessio/openLauncher` (base `ff7b3c9`, GPL-3.0). Never push to `upstream`; GitHub repo is still named `FocusGridLauncher`.
+- Old `/data/Documents/GitHub/MinLauncher` is a **superseded read-only reference** (old manual-DI app). Never copy its `AppContainer`/screens/keystore/APK assets; port logic only. Never inspect/copy the proprietary Niagara APK.
+- App label is **Trellis**; `applicationId = "io.github.sammy1881.trellis"` (`versionCode 33`, `versionName 2.0.0-trellis.0`). Kotlin namespace/source package intentionally stays `io.github.bonfiglioalessio.openlauncher`; Trellis-only ported logic lives under `.../trellis/`.
+- Read `IMPLEMENTATION_PLAN.md` for current status and remaining phases. Keep `CLAUDE.md` aligned with this file. Preserve `LICENSE`, `NOTICE`, and GPL-3.0 attribution.
+- No `INTERNET` permission: weather must stay an optional Breezy/companion integration, never a network call or added permission. Keep the merged manifest free of `INTERNET`.
 
-## 1. Project Identity & Language
+## Commands
 
-- **App Name**: `Trellis` (`app/src/main/res/values/strings.xml`). Trellis is a GPL-3.0 fork of OpenLauncher (see `NOTICE`); upstream attribution and `LICENSE` must be preserved.
-- **Application ID**: `applicationId = "io.github.sammy1881.trellis"` (`app/build.gradle.kts`). The Kotlin namespace/source package remains `io.github.bonfiglioalessio.openlauncher` for now to keep upstream merges readable; new Trellis-only logic lives under `.../trellis/`.
-- **Product direction**: simple user-facing toggles, **List / Icon Grid / Folders** Home layouts, Focus profiles, optional context triggers/notification digest/agenda header. Keep zero `INTERNET` permission (weather will use an optional companion app). See `IMPLEMENTATION_PLAN.md` for the phased plan and current kickstart status.
-- **UI Copy Language**: Strings live in `res/values/strings.xml` (English), `res/values-it/strings.xml` (Italian), `res/values-es/strings.xml` (Spanish), `res/values-pt-rBR/strings.xml` (Brazilian Portuguese), `res/values-el/strings.xml` (Greek), and `res/values-fi/strings.xml` (Finnish). The in-app language picker applies the choice to the application and activity contexts.
-- **Adding a Language**: Create `res/values-<tag>/strings.xml` with the same keys, set `language_supported` to `true`, and add the locale to `localeFilters` in `app/build.gradle.kts`. No Kotlin change is needed: `AppLocale` lists marked locales. Scheduling is explicit today, so there are no date-parser arrays to translate. A future text-based parser may only suggest a date and never rewrite the title or schedule by itself; keep its vocabulary in string resources. Never add language booleans (`isItalian`) or hardcoded word lists in code. See [`translate-guide.md`](translate-guide.md).
-- **Design Docs**: See `docs/superpowers/specs/2026-12-01-niagara-style-launcher-design.md` and `docs/superpowers/plans/2026-12-01-niagara-style-launcher.md` for architecture rationale.
-
----
-
-## 2. Architecture Map
-
-```text
-app/src/main/java/io/github/bonfiglioalessio/openlauncher/
-├── MainActivity.kt                      # Single Activity, edge-to-edge host, NavHost ("home", "settings"), homePressed bus
-├── OpenLauncherApp.kt                   # Hilt Application + onTrimMemory hook -> AppIconCache.trimMemory
-├── PinShortcutActivity.kt               # ACTION_CONFIRM_PIN_SHORTCUT: confirm sheet for shortcuts apps pin to Home
-├── di/AppModule.kt                      # Hilt bindings for Room DB (v11), DAOs, DataStore PrefsRepository
-├── data/
-│   ├── backup/                          # Settings → Backup: versioned JSON (LauncherBackup codec, BackupSetting allow-list,
-│   │                                    #   BackupMapping profile remap personal/work + RestorePlan, LauncherBackupRepository via SAF)
-│   ├── contacts/ContactsRepository.kt   # Opt-in READ_CONTACTS names for Search (in memory, read when Search opens)
-│   ├── db/
-│   │   ├── OpenLauncherDatabase.kt      # Room DB v11 + MIGRATION_5_6 … MIGRATION_10_11
-│   │   ├── HomeShortcutDao.kt           # home_shortcuts rows (profile-scoped deletes)
-│   │   ├── FavoriteDao.kt               # Transactional replaceAll/delete/observe (profile-isolated)
-│   │   └── SearchHistoryDao.kt          # recordLaunch upsert + observeAll sorted by searchCount/lastSearchedAt
-│   ├── media/MediaPlaybackMonitor.kt    # Active MediaSession tracker (PlaybackState + resilient metadata + 160px artwork)
-│   ├── notification/NotificationPreviewStore.kt # Ephemeral in-memory notification summaries (zero disk storage)
-│   ├── model/
-│   │   ├── AppInfo.kt                   # @Immutable metadata-only model + normalizeAppLabel / initials / fuzzy scorer
-│   │   ├── AppIndex.kt                  # Pre-computed A-Z/'#' sections, railEntries, flatRows, recentInstalls
-│   │   ├── FavoriteApp.kt               # Room entity ("favorite_apps", no FK)
-│   │   ├── HomeShortcut.kt              # Room entity ("home_shortcuts", PK package+shortcutId+user) + LiveShortcut
-│   │   ├── SearchContact.kt             # In-memory contact for Search results + matchSearchContacts scorer
-│   │   ├── SearchShortcut.kt            # In-memory shortcut for Search results + matchSearchShortcuts scorer
-│   │   └── SearchHistoryEntry.kt        # Room entity ("search_history")
-│   └── repository/
-│       ├── AppRepository.kt             # Synchronized LauncherApps query + PackageManager callback
-│       ├── HomeShortcutRepository.kt    # Live shortcut state, startShortcut, pin requests, pinned-set sync, searchableShortcuts
-│       └── PrefsRepository.kt           # Slim DataStore prefs (HomePrefs: hideStatusBar, hideNavBar, leftHandMode, showMediaWidget, iconPackPackage, clockFontPreset, clockFormat, showNotificationPreviews, textSizeScale, separateTextSizes + home/drawer text sp)
-├── trellis/                             # Trellis-only ported logic (pure JVM, unit tested): pro/, trigger/, schedule/, weather/, timer/, summary/, search/, launcher/, theme/, model/
-├── service/MediaNotificationListener.kt # Ephemeral in-memory NotificationListenerService (media + Home previews, zero disk storage)
-├── ui/
-│   ├── home/
-│   │   ├── HomeViewModel.kt             # HomeUiMode state machine (Home, AlphabetScrubbing, AlphabetBrowse, RecentInstalls, Search)
-│   │   ├── HomeScreen.kt                # Wallpaper-first Home, gestures, icon pre-warm, coordinated AnimatedVisibility layers
-│   │   ├── AlphabetOverlay.kt           # Single persistent LazyColumn, synchronous scrub scroll, zero-FBO edge fade, Search FAB
-│   │   ├── SearchOverlay.kt             # Translucent Search pill, suggestions/fuzzy results, 2-step Back, keyboard FAB
-│   │   ├── RecentInstallsOverlay.kt     # Recently installed user apps list
-│   │   ├── HomeLayouts.kt              # Trellis Home presentation slots: icon grid + folders-first (List stays in HomeScreen)
-│   │   └── EditFavoritesSheet.kt        # Drag-and-drop favorites reorder modal
-│   ├── components/
-│   │   ├── NiagaraWaveRail.kt           # GPU wave rail (Y+X thumb tracking, circular pop-out bubble, Pixel haptics, Back-safe exclusion)
-│   │   ├── AppRow.kt                    # Lazy AppIcon + remembered TextStyles/ripple (+ optional trailing slot)
-│   │   ├── InlineNotifications.kt       # ExpandableAppRow: chevron toggle + newest 3 notifications under a row (favorites, folder sheet, A–Z)
-│   │   ├── InWindowBottomSheet.kt       # Sheet inside the Home window (folder popup): no per-open ModalBottomSheet window/Binder call
-│   │   ├── AppActionModal.kt            # Niagara 3-action long-press modal (Preferiti, Info app, Disinstalla)
-│   │   ├── ClockBatteryHeader.kt        # BroadcastReceiver-driven clock/date/battery (no polling loop)
-│   │   ├── MediaPlayerWidget.kt         # Transparent Spotify/media widget
-│   │   └── DragDropList.kt              # Lightweight drag-reorder list for EditFavoritesSheet
-│   ├── settings/SettingsScreen.kt       # Minimal settings (favorites sheet, system bars, left-hand, media + notif previews, icon packs, clock fonts, text scale + separate Home/drawer sizes, default home)
-│   └── theme/{Color,Theme,Type}.kt      # Monochrome dark-friendly palette & font scaling (AreaTextScale: per-area typography for Home / drawer)
-└── util/
-    ├── AppIconCache.kt                  # 3 MB byte-bounded LRU ImageBitmap cache + icon pack overlay + single-IPC prewarmAll + profile eviction
-    ├── Calculator.kt                    # Search calculator: recursive-descent + - * / ^ parser and locale formatting
-    ├── AppLauncher.kt                   # LauncherApps.startMainActivity (Work Profile aware)
-    ├── ClockFontHelper.kt               # 5 built-in clock font presets + SAF .ttf/.otf import
-    ├── Extensions.kt                    # expandNotificationDrawer, openAppInfo (Work Profile), uninstallApp (EXTRA_USER), openDefaultLauncherSettings
-    ├── IconPackManager.kt               # ADW/Nova/Apex appfilter.xml parser & installed icon pack resolver
-    └── SwipeThresholdTracker.kt         # Frame-by-frame delta accumulator for 120Hz vertical swipes
-```
-
----
-
-## 3. Toolchain & Build Commands
-
-- **Toolchain**: Gradle `9.7.1`, AGP `9.3.2`, Kotlin `2.4.10`, Compose BOM `2026.08.00`, `compileSdk = 37`, `targetSdk = 36`, `minSdk = 26`, Java/Kotlin target `21`.
-- **JDK**: Use JDK 25 where a full JDK is available (CI/upstream). On this Linux dev machine `/usr/lib/jvm/java-25-openjdk` is a **JRE-only** install (no `javac`), so Gradle must use the installed Temurin 21 at `/home/sachin/jdk21/jdk-21`: all unit tests and debug builds pass with it. Avoid system JDK 27 (breaks MockK ASM). Local commands:
+Local machine requires a full JDK 21 (JDK 25 at `/usr/lib/jvm/java-25-openjdk` is JRE-only; system JDK 27 breaks MockK):
 
 ```bash
 cd /data/Documents/GitHub/FocusGridLauncher
-export JAVA_HOME=/home/sachin/jdk21/jdk-21   # use a full JDK 25 instead if available
+export JAVA_HOME=/home/sachin/jdk21/jdk-21
 export PATH="$JAVA_HOME/bin:$PATH"
 export ANDROID_HOME=/home/sachin/Android/Sdk
 export ANDROID_SDK_ROOT=/home/sachin/Android/Sdk
 ./gradlew --no-daemon :app:testDebugUnitTest
 ```
-- **SDK**: `platforms;android-37.0` and `build-tools;37.0.0` are installed at `/home/sachin/Android/Sdk`; `local.properties` is gitignored and points there.
 
-- **Verification commands**:
-  - Unit tests (435 tests after the Trellis kickstart): `:app:testDebugUnitTest`
-  - Android Lint: `:app:lintDebug`
-  - R8 release APK (~1.7 MB): `:app:assembleRelease` (`app/build/outputs/apk/release/app-release.apk`)
-  - Debug APK: `:app:assembleDebug` (`app/build/outputs/apk/debug/app-debug.apk`)
-  - Play Store bundle: `:app:bundleRelease` (`app/build/outputs/bundle/release/app-release.aab`)
-- **AGP 9 constraints**:
-  - Never apply `org.jetbrains.kotlin.android` and never add a `kotlinOptions {}` block (`compileOptions` controls JVM target).
-  - Keep `org.jetbrains.kotlin.plugin.compose` applied so KGP stays at the version catalog's `2.4.10`.
-  - Keep `targetSdk = 36` unless deliberately testing Android 17 behavioral changes on-device.
+- Single test class: `./gradlew --no-daemon :app:testDebugUnitTest --tests "io.github.bonfiglioalessio.openlauncher.trellis.pro.ProFeaturesTest"`.
+- Other checks: `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease` (`app/build/outputs/apk/release/`). Release is signed only if untracked `key.properties` exists; use `-PdebugSignRelease=true` for a debug-signed local release build. Never commit keystores or `local.properties`.
+- SDK is `/home/sachin/Android/Sdk`; packages are `platforms;android-37.0` and `build-tools;37.0.0` (there is no `android-37` package). First Gradle run downloads dependencies; allow long timeouts.
+- No emulator/system image is set up by default. Never grant Notification Access or other permissions via `adb` workarounds; test through OS flows.
+- If `rm -rf` is permission-rejected in this environment, use `find <dir> -delete`.
 
----
+## Architecture facts that change how you edit
 
-## 4. Non-Negotiable Architecture & Performance Invariants
+- Single `:app` module; Hilt + Compose Material 3 + Room/KSP + DataStore + Navigation Compose. Do **not** reintroduce manual DI. Toolchain: Gradle 9.7.1, AGP 9.3.2, Kotlin 2.4.10, `compileSdk 37`, `targetSdk 36`, `minSdk 26`, Java target 21. Keep `org.jetbrains.kotlin.android` unapplied and no `kotlinOptions {}` (AGP 9); `compileOptions` drives the target.
+- **Home layouts and slots:** `HomeLayoutMode` (`LIST` default, `ICON_GRID`, `FOLDERS`) keeps shared gestures, modals, search, drawer, folders and Work/Private handling. Shared Home slots host the Focus profile bar and digest. Agenda visibility controls the upcoming-event card; the weather toggle remains disabled until a supported companion contract is available. Never delete favorites/folders when layout changes.
+- **Prefs/backup:** every new persisted preference must be added to `BackupSetting.all` (or deliberately excluded with a comment) plus backup/prefs tests. Never export search history, notifications, widget IDs, or Private Space apps.
+- **`trellis/` ported logic:** pure Kotlin/JVM only, unit tested; `trellis/model/FocusModels.kt` is still plain Kotlin (not Room entities). `ProFeatures` comments from old FocusGrid mention upstream features as Pro, but product rule: keep existing OpenLauncher features free (icon packs, widgets, full screen, custom icons); gate only Trellis additions (triggers, >2 Focus profiles, full digest history, and explicitly decided extras). Audit before wiring gates.
+- **Room DB:** current version is 14 (`OpenLauncherDatabase`); Focus profile, context-trigger and digest tables are added by migrations 11→12, 12→13 and 13→14. Any schema change needs an explicit `Migration` and a Robolectric migration test; update the full chain tests in `data/db/`.
+- **Work/Private isolation:** app/favorite keys are `"$packageName|$userSerialNumber"`; enumerate via `LauncherApps` + profiles, never `PackageManager.queryIntentActivities`. Private Space apps are never persisted (favorites, history, shortcuts, backups) and are excluded while locked. Legacy favorites query treats `userHandleString = ''` as `'0'` only for profile `'0'`.
+- **Performance invariants:** `AppInfo` stays metadata-only; icons only via bounded `AppIconCache`/`ShortcutIconCache`. Never add `material-icons-extended`; add XML vector drawables. Never put `CompositingStrategy.Offscreen` + `BlendMode.DstIn` on full-screen LazyColumn layers. Read animation/scrub state only inside `graphicsLayer {}` lambdas, and keep `HomeScreen` system-bar `DisposableEffect` keyed on search mode only (no WindowManager IPC during scrubbing). Preserve existing A–Z scrub and edge-back gesture invariants in `AlphabetOverlay`/`NiagaraWaveRail`.
+- **Notifications:** `MediaNotificationListener`/`NotificationPreviewStore` keep previews in RAM. The opt-in Focus Digest stores minimal filtered notification metadata in Room, excluded from backups and removed by explicit clear, profile deletion, or retention pruning. Never log or send this data. Keep README and privacy disclosures aligned.
+- **Core-only Material Icons:** `combinedClickable` needs `@OptIn(ExperimentalFoundationApi::class)`. Wrap all Android APIs (`LauncherApps`, `WallpaperManager`, `AlarmManager`, Bluetooth/Wi-Fi, calendar, providers, widgets) in try/catch including `SecurityException`.
+- **Localization:** strings live in `values`, `values-it`, `values-es`, `values-pt-rBR`, `values-el`, `values-fi`. New keys belong in all six files (or follow the upstream convention if intentionally untranslated). Never add language booleans or hardcoded date-word lists in Kotlin; see `translate-guide.md`.
 
-1. **Zero `Drawable`/`Bitmap` in `AppInfo` or `AppRepository`**: Store metadata only (`@Immutable`). Rasterize icons strictly at `sizePx` inside `AppIconCache` (capped at `3072 KB`). Keep single-IPC `AppIconCache.prewarmAll` in `HomeScreen` after favorites warm.
-2. **Never add `material-icons-extended`**: All icons live as small XML vector drawables in `app/src/main/res/drawable/`.
-3. **Zero Full-Screen Offscreen FBOs**: Never put `CompositingStrategy.Offscreen` + `BlendMode.DstIn` on full-screen `LazyColumn` layers (it balloons Vulkan `Graphics` memory from ~7.5 MB to >150 MB). Use per-row `computeRowEdgeAlpha` inside `graphicsLayer` instead.
-4. **GPU-Phase Animations & Scrubbing**: Read `homeAlphaState`, `homeScaleState`, `homeOffsetYState`, `otherSectionsAlphaState`, `displayedScrubEntryState`, `railAlphaState`, and `waveProgressState` ONLY inside `graphicsLayer { }` lambdas so 120Hz transitions and wave scrubbing cause zero recompositions.
-5. **No WindowManager IPC During Scrub**: Keep `HomeScreen`'s system-bars `DisposableEffect` keyed on `uiMode is HomeUiMode.Search` (never full `uiMode`), so scrubbing between letters never triggers synchronous `WindowInsetsControllerCompat` Binder calls.
-6. **Zero-Jump, Zero-Blank A–Z Scrubbing**:
-   - Keep `AlphabetOverlay` as one persistent `LazyColumn` for `AlphabetScrubbing` and `AlphabetBrowse`.
-   - Keep `listState.requestScrollToItem(targetIndex)` inside synchronous `SideEffect` during scrubbing.
-   - Keep `resolveDisplayedScrubEntry` ignoring negative-offset top-padding items (`offset >= 0` check + `firstVisibleItemIndex` fallback) and `snap()` when entering scrub mode so previous sections never leak at the top or leave blank frames.
-7. **Right-Edge System Back Gesture Compatibility**:
-   - Keep `BackHandler(enabled = isActive)` active in `AlphabetOverlay` regardless of temporary scrub states.
-   - Only attach `Modifier.systemGestureExclusion` on `NiagaraWaveRail` when `!isVisible || isScrubbing` (detach during `AlphabetBrowse`), and wait for `6.dp` slop (or clean finger-up tap, NOT `ACTION_CANCEL`) when `isVisible == true` so Android's native right-edge Back gesture always works.
-8. **Work Profile / Private Space Isolation**:
-   - Key apps and favorites with `"$packageName|$userSerialNumber"`.
-   - In `FavoriteDao` / `SearchHistoryDao`, match legacy `userHandleString = ''` ONLY when querying `'0'` (`(:userHandleString = '0' AND userHandleString = '')`).
-   - Open App Info via `LauncherApps.startAppDetailsActivity` and uninstall via `Intent.EXTRA_USER` (`Extensions.kt`).
-   - Classify profiles with `resolveProfileKind` (`AppRepository.kt`): Work and Private Space get dedicated drawer sections (letters → Work → Private → footer), never mixed into A–Z.
-   - Private Space apps (`AppInfo.isPrivateSpace`) are **never persisted**: no favorites, `search_history`, recent installs or gesture bindings. While locked they are not loaded at all and their icons are evicted; honor `PRIVATE_SPACE_ENTRYPOINT_HIDDEN` (API 36+) by hiding the section entirely. Requires `ACCESS_HIDDEN_PROFILES` and enumerating profiles via `LauncherApps.getProfiles()`.
-   - Hidden apps: `PrefsRepository.hiddenAppKeys` holds `AppInfo.appKey`s (`package|userSerial`, profile-scoped). `buildAppIndex(..., hiddenAppKeys)` drops them from A–Z, Work and recent installs; `HomeViewModel.searchSuggestions` drops them and `filteredApps` shows them only on an exact full-name match (`normalizedLabel == normalizedQuery`). Favorites still resolve them. Never add Private Space keys (`HomeViewModel.setAppHidden` guards it).
-9. **Database (Room v11)**: `home_folders` has a `placement` column (`home`/`drawer`/`both`, see `FolderPlacement`) so folders can live on Home, in the drawer, or both, a nullable `customIcon` column (an `AppIconOverride` id: outline glyph or icon pack drawable) that replaces the app preview, and nullable widget columns (`widgetId`, `widgetPackageName`, `widgetUserSerial`, `widgetHeight`) so each folder can host an Android widget (`HomeWidgetHostManager` keeps them out of orphan cleanup and deletes their host ID when cleared/deleted/ungrouped). `folder_icon_style` (`FolderIconStyle`: `card`/`bare`) controls folder icon backdrop, and `folder_open_style` (`FolderOpenStyle`: `bottom_sheet`/`popup`) controls whether folders open in `InWindowBottomSheet` or centered `InWindowPopup`. `buildAppIndex` lists drawer folders either sorted into the A–Z sections or in their own Folders section (`DrawerFoldersMode`). `favorite_apps` has no foreign keys; `search_history` tracks `searchCount` and `lastSearchedAt`. Favorites, `home_folders` and `home_shortcuts` share one Home position space (`HomeFolderRepository.nextHomePosition`). Any schema change requires an explicit `Migration` + Robolectric migration test (pattern: `Migration10To11Test`), and the older migration tests' chains must reach the new version.
-10. **Home Shortcuts**: `home_shortcuts` is the source of truth; `HomeShortcutRepository` re-pins/unpins with `LauncherApps.pinShortcuts` whenever the rows change, so never pin or unpin elsewhere. Shortcut icons live in `ShortcutIconCache`, never in models. Private Space shortcuts are never stored, and everything needs `hasShortcutHostPermission()` (default launcher). Search reads shortcuts (`HomeShortcutRepository.searchableShortcuts`, one query per profile) only while `HomeUiMode.Search` is open and on `changes` ticks, never per keystroke; hidden apps and Private Space are excluded.
-11. **Security & Permissions**:
-    - `MediaNotificationListener` and `NotificationPreviewStore` must store **zero** notifications on disk (no Room/DataStore/file persistence, no `Bitmap`/`PendingIntent` retention) — ephemeral single-line summaries in RAM only. Titles and texts are read (`Notification.extras`) only while `NotificationPreviewStore.needsDetails` is true (Hub chip/overlay or an inline-notifications surface on); the count-only badges never read them.
-    - Backups (`data/backup/`) go through the system file picker only (no storage permission, no network). Never export search history, notifications, widget ids or Private Space apps; a new persisted setting must be added to `BackupSetting.all` (or the app-key settings in `BackupMapping`) or deliberately left out. Trellis `HomeLayoutMode`, `GRID_COLUMNS`, and `SHOW_AGENDA_HEADER` / `SHOW_WEATHER_HEADER` / `SHOW_FOCUS_DIGEST` / `SHOW_FOCUS_PROFILES_BAR` are already in `BackupSetting.all`.
-    - Keep **zero `INTERNET`** permission. Only weather via an optional Breezy Weather companion may be added later, without adding the permission to Trellis.
-    - On Home, `HomePrefs.resolvedHomeLayoutMode` selects List / Icon Grid / Folders; only the content slot in `HomeScreen` changes (`HomeLayouts.kt`), so gestures, bottom dock, search, drawer and Work/Private isolation stay shared. Never delete favorites/folders when switching layout.
-    - Contacts in Search are opt-in (`HomePrefs.searchContacts` + `READ_CONTACTS`): `ContactsRepository` reads names only while `HomeUiMode.Search` is open, once per opening (never per keystroke), and they stay in memory only: never Room/DataStore, search history or backups.
-    - Never bypass Android permission checks or grant `enabled_notification_listeners` via `adb shell cmd notification allow_listener` or similar; users grant Notification Access in system Settings.
-12. **Device Deployment**: Always check `adb devices -l`, pass `-s <serial>` explicitly, verify `ro.product.model`, and never run `adb uninstall` automatically on signature mismatch.
-13. **No Proprietary Assets**: Never read, inspect, or copy code/assets from third-party APK dumps.
+## Testing & build gotchas
 
----
-
-## 5. Release Process
-
-- **Pragmatic SemVer**: Batch commits freely on `main` and cut tags when a cohesive set of changes is ready for users:
-  - `1.X.0` (**minor**): new user-facing features / cohesive feature batches.
-  - `1.X.Y` (**patch**): bug fixes or packaging/metadata updates.
-  - `2.0.0` (**major**): breaking changes or major overhauls.
-- **Keep `[Unreleased]` updated**: Maintain `## [Unreleased]` at the top of `CHANGELOG.md` as changes land on `main`.
-- **Pre-release testing (`-rc.N` / `-beta.N`)**: Any `v`-tag containing `-` (e.g. `just bump 1.6.0-rc.1`, commit, and tag `v1.6.0-rc.1`) publishes a GitHub **Pre-release** with signed APK/AAB artifacts while skipping F-Droid and falling back to `## [Unreleased]` notes. Leave `## [Unreleased]` intact for the `-rc`, then bump `versionCode` again for the final stable tag (`v1.6.0`) so testers upgrade in-place and F-Droid builds only the stable release.
-
-Steps to cut a release:
-1. Promote `## [Unreleased]` in `CHANGELOG.md` to `## [<versionName>] - YYYY-MM-DD` (leaving an empty `## [Unreleased]` header above), and add `fastlane/metadata/android/{en-US,it-IT}/changelogs/<code>.txt`.
-2. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts` (or `just bump <versionName>`).
-3. Run `:app:testDebugUnitTest :app:bundleRelease` (or `:app:assembleRelease`) under JDK 25; release signing uses `key.properties` when present, or the local debug keystore otherwise.
-4. Commit as `Bump version to <versionName> (versionCode <code>)`.
-5. Push `main`, then create and push a lightweight `v`-prefixed tag: `git tag v<versionName> && git push origin v<versionName>`.
+- JVM tests run against Android stubs unless using Robolectric: keep pure logic tests (`trellis/`, parsers, prefs, backup mapping, theme) free of Android framework calls. Never call `XmlPullParser` methods in plain JVM tests (stubs throw `Stub!`); use string-based parser tests.
+- Existing test patterns: `PrefsRepositoryTest` creates a temp DataStore file; backup tests exercise `BackupSetting.all` round-trips; Room/migration tests use Robolectric in `data/db/`.
+- Do not hardcode test counts in docs/AGENTS; run `:app:testDebugUnitTest` after changes.

@@ -38,6 +38,7 @@ import io.github.bonfiglioalessio.openlauncher.data.model.serializeStoredHomeWid
 import io.github.bonfiglioalessio.openlauncher.data.model.DrawerFoldersMode
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.util.AppFontPreset
 import io.github.bonfiglioalessio.openlauncher.util.BottomBarMode
@@ -130,9 +131,16 @@ data class HomePrefs(
     val showWeatherHeader: Boolean = false,
     val showFocusDigest: Boolean = false,
     val showFocusProfilesBar: Boolean = false,
+    /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
+    val activeFocusProfileId: Int? = null,
+    /** Header style for the clock/date header area (standard spacing or compact). */
+    val headerStyle: String = HeaderStyle.STANDARD.id,
 ) {
     val resolvedHomeLayoutMode: HomeLayoutMode
         get() = HomeLayoutMode.fromId(homeLayoutMode)
+
+    val resolvedHeaderStyle: HeaderStyle
+        get() = HeaderStyle.fromId(headerStyle)
 
     val resolvedFavoritesDisplayMode: FavoritesDisplayMode
         get() = FavoritesDisplayMode.fromId(favoritesDisplayMode)
@@ -245,6 +253,10 @@ class PrefsRepository internal constructor(
         val SHOW_WEATHER_HEADER = booleanPreferencesKey("show_weather_header")
         val SHOW_FOCUS_DIGEST = booleanPreferencesKey("show_focus_digest")
         val SHOW_FOCUS_PROFILES_BAR = booleanPreferencesKey("show_focus_profiles_bar")
+        /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
+        val ACTIVE_FOCUS_PROFILE_ID = intPreferencesKey("active_focus_profile_id")
+        val DEV_PRO_UNLOCK = booleanPreferencesKey("dev_pro_unlock")
+        val HEADER_STYLE = stringPreferencesKey("header_style")
     }
 
     /** Apps hidden from the drawer (A–Z, Work, recent installs); search shows them only on an exact full-name match. */
@@ -361,8 +373,16 @@ class PrefsRepository internal constructor(
             showWeatherHeader = p[SHOW_WEATHER_HEADER] ?: false,
             showFocusDigest = p[SHOW_FOCUS_DIGEST] ?: false,
             showFocusProfilesBar = p[SHOW_FOCUS_PROFILES_BAR] ?: false,
+            activeFocusProfileId = p[ACTIVE_FOCUS_PROFILE_ID],
+            headerStyle = HeaderStyle.fromId(p[HEADER_STYLE]).id,
         )
     }.distinctUntilChanged()
+
+    val devProUnlock: Flow<Boolean> = dataStore.data.map { it[DEV_PRO_UNLOCK] ?: false }.distinctUntilChanged()
+
+    suspend fun setDevProUnlock(enabled: Boolean) {
+        dataStore.edit { it[DEV_PRO_UNLOCK] = enabled }
+    }
 
     suspend fun setHideStatusBar(hide: Boolean) {
         dataStore.edit { it[HIDE_STATUS_BAR] = hide }
@@ -746,6 +766,14 @@ class PrefsRepository internal constructor(
 
     suspend fun setShowFocusProfilesBar(show: Boolean) {
         dataStore.edit { it[SHOW_FOCUS_PROFILES_BAR] = show }
+    }
+
+    suspend fun setActiveFocusProfileId(id: Int) {
+        dataStore.edit { it[ACTIVE_FOCUS_PROFILE_ID] = id }
+    }
+
+    suspend fun setHeaderStyle(style: HeaderStyle) {
+        dataStore.edit { it[HEADER_STYLE] = style.id }
     }
 
     /** The stored values as they are now, for a backup. */

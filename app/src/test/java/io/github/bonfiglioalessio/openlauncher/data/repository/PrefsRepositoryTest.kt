@@ -546,4 +546,43 @@ class PrefsRepositoryTest {
             assertEquals(HomeLayoutMode.FOLDERS, repo.homePrefs.first().resolvedHomeLayoutMode)
         }
 
+    @Test
+    fun `headerStyle defaults to standard and persists compact`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = createRepo(backgroundScope)
+            assertEquals(
+                io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.STANDARD,
+                repo.homePrefs.first().resolvedHeaderStyle,
+            )
+            repo.setHeaderStyle(io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.COMPACT)
+            assertEquals(
+                io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.COMPACT,
+                repo.homePrefs.first().resolvedHeaderStyle,
+            )
+        }
+
+    @Test
+    fun `activeFocusProfileId defaults to null and persists per profile switch`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = createRepo(backgroundScope)
+            assertNull(repo.homePrefs.first().activeFocusProfileId)
+
+            repo.setActiveFocusProfileId(2)
+            assertEquals(2, repo.homePrefs.first().activeFocusProfileId)
+
+            repo.setActiveFocusProfileId(1)
+            assertEquals(1, repo.homePrefs.first().activeFocusProfileId)
+        }
+
+    @Test
+    fun `developer Pro unlock defaults off and updates reactively`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val repo = createRepo(backgroundScope)
+            assertFalse(repo.devProUnlock.first())
+            repo.setDevProUnlock(true)
+            assertTrue(repo.devProUnlock.first())
+            repo.setDevProUnlock(false)
+            assertFalse(repo.devProUnlock.first())
+        }
+
 }

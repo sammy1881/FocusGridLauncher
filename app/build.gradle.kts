@@ -142,6 +142,11 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
 
+    // WorkManager fallback for context-trigger evaluation
+    implementation(libs.workmanager)
+    implementation(libs.workmanager.ktx)
+    implementation(libs.workmanager.hilt)
+
     // Unit tests
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

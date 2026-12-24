@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.Preferences
 import io.github.bonfiglioalessio.openlauncher.data.model.DrawerFoldersMode
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderIconStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderOpenStyle
+import io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeLayoutMode
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_AREA_TEXT_SP
 import io.github.bonfiglioalessio.openlauncher.data.model.MAX_TEXT_SCALE_PERCENT
@@ -29,8 +30,10 @@ import io.github.bonfiglioalessio.openlauncher.util.WebSearchEngine
 /**
  * Plain settings a backup carries, named after their DataStore keys. Settings that point at
  * apps (hidden apps, names, quick chips, gestures) are handled apart because their app keys
- * must be remapped. Widgets, the imported font file, search history, and device-local hidden
- * calendar IDs (`HIDDEN_CALENDAR_IDS`) are never included.
+ * must be remapped. Widgets, the imported font file, search history, device-local hidden
+ * calendar IDs (`HIDDEN_CALENDAR_IDS`), the active Focus profile id
+ * (`ACTIVE_FOCUS_PROFILE_ID` — profile rows are not backed up, so a restored id could dangle)
+ * and developer Pro unlock (`DEV_PRO_UNLOCK` — a device-local entitlement) are never included.
  */
 sealed class BackupSetting(val name: String) {
     class Flag(val key: Preferences.Key<Boolean>) : BackupSetting(key.name)
@@ -69,6 +72,10 @@ sealed class BackupSetting(val name: String) {
             Flag(PrefsRepository.SHOW_WEATHER_HEADER),
             Flag(PrefsRepository.SHOW_FOCUS_DIGEST),
             Flag(PrefsRepository.SHOW_FOCUS_PROFILES_BAR),
+            // ACTIVE_FOCUS_PROFILE_ID is deliberately excluded: profile rows are not backed up,
+            // so a restored integer id could refer to a different or missing profile on the target
+            // device. The repository re-resolves the active profile against local rows.
+            // DEV_PRO_UNLOCK is also deliberately excluded because entitlements are device-local.
             Number(
                 PrefsRepository.GRID_COLUMNS,
                 HomeLayoutMode.MIN_GRID_COLUMNS..HomeLayoutMode.MAX_GRID_COLUMNS,
@@ -86,6 +93,9 @@ sealed class BackupSetting(val name: String) {
             Choice(PrefsRepository.THEME_MODE) { id -> ThemeMode.entries.idOrNull(id) { it.id } },
             Choice(PrefsRepository.HOME_LAYOUT_MODE) { id ->
                 HomeLayoutMode.entries.idOrNull(id) { it.id }
+            },
+            Choice(PrefsRepository.HEADER_STYLE) { id ->
+                HeaderStyle.entries.idOrNull(id) { it.id }
             },
             Choice(PrefsRepository.CLOCK_STYLE) { id -> ClockStyle.entries.idOrNull(id) { it.id } },
             Choice(PrefsRepository.CLOCK_FORMAT) { id -> ClockFormat.entries.idOrNull(id) { it.id } },

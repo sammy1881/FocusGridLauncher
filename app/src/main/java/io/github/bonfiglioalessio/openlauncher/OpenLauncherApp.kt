@@ -6,16 +6,41 @@ import io.github.bonfiglioalessio.openlauncher.util.AppIconCache
 import io.github.bonfiglioalessio.openlauncher.util.AppLocale
 import io.github.bonfiglioalessio.openlauncher.util.CrashHandler
 import io.github.bonfiglioalessio.openlauncher.util.ShortcutIconCache
+import io.github.bonfiglioalessio.openlauncher.data.repository.DigestNotificationRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.EntitlementRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.FocusProfileRepository
+import io.github.bonfiglioalessio.openlauncher.trellis.trigger.ContextTriggerEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class OpenLauncherApp : Application() {
+    @Inject lateinit var contextTriggerEngine: ContextTriggerEngine
+    @Inject lateinit var focusProfileRepository: FocusProfileRepository
+    @Inject lateinit var digestNotificationRepository: DigestNotificationRepository
+    @Inject lateinit var entitlementRepository: EntitlementRepository
+
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))
     }
 
     override fun onCreate() {
         super.onCreate()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            focusProfileRepository.seedIfEmpty()
+        }
+        // Prune the digest to the free cap immediately after a Pro downgrade.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            entitlementRepository.isPro.collectLatest { isPro ->
+                digestNotificationRepository.pruneForEntitlement(isPro)
+            }
+        }
+        contextTriggerEngine.start()
         Thread.setDefaultUncaughtExceptionHandler(
             CrashHandler(this, Thread.getDefaultUncaughtExceptionHandler())
         )

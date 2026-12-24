@@ -20,7 +20,7 @@
     <p>OpenLauncher is an open-source Android launcher. Your privacy is important to us. This policy explains what data the app accesses and how it is handled.</p>
 
     <h2>Data collection and usage</h2>
-    <p><strong>OpenLauncher does not collect, store, reuse, or share any personal data whatsoever.</strong> OpenLauncher does not request the <code>INTERNET</code> permission. All your data (favorites, folders, Home shortcuts, widget configuration, search history counts, local to-dos, and preferences) exists <strong>locally on your device only</strong>. No data ever leaves your device. There are no servers, no analytics, no telemetry, and no data reuse of any kind.</p>
+    <p>OpenLauncher does not collect or share personal data. It does not request the <code>INTERNET</code> permission. Launcher data and preferences exist <strong>locally on your device only</strong>. No data leaves your device. There are no servers, analytics, or telemetry.</p>
 
     <h2>Permissions</h2>
     <p>OpenLauncher requests only the permissions strictly required for launcher functionality:</p>
@@ -31,15 +31,18 @@
         <li><strong>Access hidden profiles (<code>ACCESS_HIDDEN_PROFILES</code>, Android 15+)</strong> &mdash; Used so the default launcher can display and unlock the Private Space profile section in the drawer. Private Space apps are never persisted (excluded from favorites, folders, Home shortcuts, search history, recent installs, hidden apps, widgets, and gestures), and their icons are evicted from memory when locked.</li>
         <li><strong>Read calendar (<code>READ_CALENDAR</code>, optional)</strong> &mdash; Read-only local access used to show upcoming appointments in the Home Glance banner and Daily Timeline alongside local To-Dos. Calendar data is never saved externally or transmitted.</li>
         <li><strong>Read contacts (<code>READ_CONTACTS</code>, optional)</strong> &mdash; Requested only when you turn on <em>Settings &rarr; Search contacts</em>. Contact names are read while Search is open to show matching contacts, kept in memory only, and never saved, backed up or transmitted.</li>
-        <li><strong>Notification access (optional)</strong> &mdash; Used to display media playback controls, notification badges and single-line previews on favorite apps/folders, and the Notification Hub. Notification titles and short text summaries are processed ephemerally in RAM only and are never written to disk or transmitted.</li>
+        <li><strong>Notification access (optional)</strong> &mdash; Used to display media playback controls, notification badges, previews and the Notification Hub. These previews are kept in memory. If you opt in to notification filtering for a Focus profile, filtered notification metadata (app package, optional label, title, text, time and profile) is stored locally in the Focus Digest. It is not included in backups or transmitted. You can clear it in the digest; profile deletion and retention limits also remove entries.</li>
+        <li><strong>Network state and Wi-Fi state (optional)</strong> &mdash; Used only when you enable a Wi-Fi context trigger to check the current connection; no network requests are made and no data is transmitted.</li>
+        <li><strong>Location and nearby Wi-Fi devices (optional)</strong> &mdash; Android requires location or nearby-Wi-Fi permission to read the connected Wi-Fi network name (SSID) for Wi-Fi context triggers. Location is not tracked, stored, or transmitted.</li>
+        <li><strong>Bluetooth (optional)</strong> &mdash; Used only when you enable a Bluetooth context trigger to read the names/addresses of connected Bluetooth devices. Device data is evaluated in memory and is not stored or transmitted.</li>
         <li><strong>Accessibility service (optional)</strong> &mdash; Used strictly to execute the system lock-screen action (<code>GLOBAL_ACTION_LOCK_SCREEN</code>) when you enable double-tap-to-lock and double-tap empty wallpaper space on Home. Declared with <code>canRetrieveWindowContent="false"</code>, ignores all accessibility events, never reads screen content or inputs, and displays an explicit in-app disclosure dialog before opening Android Accessibility Settings.</li>
     </ul>
 
     <h2>Third-party services</h2>
-    <p>OpenLauncher does not integrate any third-party analytics, advertising, billing, or tracking SDKs.</p>
+    <p>OpenLauncher does not integrate third-party analytics, advertising, billing, or tracking SDKs. Weather sharing with Breezy Weather is not currently enabled because its external data-sharing contract is experimental and not available in production builds.</p>
 
     <h2>Data retention and deletion</h2>
-    <p>OpenLauncher does not collect or store any data on external servers. All local preferences and favorites are stored <strong>locally on your device only</strong> and retained while the app is installed.</p>
+    <p>OpenLauncher does not store data on external servers. Launcher preferences, favorites, and opted-in Focus Digest entries are stored <strong>locally on your device only</strong>. Digest entries are removed when cleared, when their profile is deleted, or when retention limits prune old entries.</p>
     <p>To delete all app data, go to <strong>Settings &gt; Apps &gt; OpenLauncher &gt; Storage &gt; Clear data</strong>. Uninstalling the app removes all locally stored data.</p>
 
     <h2>Children's privacy</h2>

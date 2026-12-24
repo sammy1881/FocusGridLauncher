@@ -61,7 +61,7 @@ OpenLauncher has reached the 12 testers Google asks for, who must stay opted in 
 Play Store builds use the same signing certificate as GitHub Releases and F-Droid, so you can update in-place without losing your setup. Please report feedback or bugs in [GitHub Issues](https://github.com/bonfiglioalessio/openLauncher/issues).
 
 > [!NOTE]
-> Notification Access is optional and only required for the bottom media player widget and privacy-first in-memory notification count badges (no analytics, no network permission, zero disk persistence).
+> Notification Access is optional. Media controls, previews, and badges stay in memory. If you opt in to Focus notification filtering, minimal filtered notification metadata is stored on device in Focus Digest; it is excluded from backups and can be cleared at any time. No analytics or network permission is used.
 
 ## Screenshots
 

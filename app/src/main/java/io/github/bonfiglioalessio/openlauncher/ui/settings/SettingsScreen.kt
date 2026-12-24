@@ -59,6 +59,8 @@ import io.github.bonfiglioalessio.openlauncher.R
 import io.github.bonfiglioalessio.openlauncher.data.backup.BackupReadResult
 import io.github.bonfiglioalessio.openlauncher.data.backup.LauncherBackup
 import io.github.bonfiglioalessio.openlauncher.data.calendar.countShownCalendars
+import io.github.bonfiglioalessio.openlauncher.data.model.FocusProfileAppEntity
+import io.github.bonfiglioalessio.openlauncher.data.model.FocusProfileEntity
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickButtonAction
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickChip
 import io.github.bonfiglioalessio.openlauncher.data.model.QuickChipAction
@@ -66,6 +68,8 @@ import io.github.bonfiglioalessio.openlauncher.data.model.WidgetCarouselHeight
 import io.github.bonfiglioalessio.openlauncher.data.widget.WidgetProviderItem
 import io.github.bonfiglioalessio.openlauncher.service.MediaNotificationListener
 import io.github.bonfiglioalessio.openlauncher.service.ScreenLockAccessibilityService
+import io.github.bonfiglioalessio.openlauncher.trellis.model.FocusProfilePolicy
+import io.github.bonfiglioalessio.openlauncher.trellis.pro.ProFeatures
 import io.github.bonfiglioalessio.openlauncher.ui.components.AccessibilityDisclosureDialog
 import io.github.bonfiglioalessio.openlauncher.ui.components.CalendarPickerSheet
 import io.github.bonfiglioalessio.openlauncher.ui.components.LocalIconPackKey
@@ -98,6 +102,7 @@ import io.github.bonfiglioalessio.openlauncher.util.resolveClockFontSpec
 import io.github.bonfiglioalessio.openlauncher.util.resolveHomeSwipeAction
 import io.github.bonfiglioalessio.openlauncher.util.showToast
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -107,6 +112,8 @@ private enum class SettingsDestination(val depth: Int) {
     APPEARANCE(1),
     CLOCK(2),
     HOME(1),
+    FOCUS_PROFILES(1),
+    CONTEXT_TRIGGERS(1),
     NAVIGATION_AND_SEARCH(1),
     SYSTEM_AND_BACKUP(1),
 }
@@ -128,6 +135,10 @@ fun SettingsScreen(
 
     val homePrefs by viewModel.homePrefs.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val isPro by viewModel.isPro.collectAsStateWithLifecycle()
+    val devProUnlock by viewModel.devProUnlock.collectAsStateWithLifecycle()
+    val focusProfiles by viewModel.focusProfiles.collectAsStateWithLifecycle()
+    val contextTriggers by viewModel.contextTriggers.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val folderAppsByFolderId by viewModel.folderAppsByFolderId.collectAsStateWithLifecycle()
@@ -171,6 +182,50 @@ fun SettingsScreen(
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
     var showSupportSheet by remember { mutableStateOf(false) }
     var editingSwipeDirection by remember { mutableStateOf<HorizontalSwipeDirection?>(null) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    var editingProfile by remember { mutableStateOf<FocusProfileEntity?>(null) }
+    var deletingProfile by remember { mutableStateOf<FocusProfileEntity?>(null) }
+    var rulesProfile by remember { mutableStateOf<FocusProfileEntity?>(null) }
+    var showProPrompt by remember { mutableStateOf(false) }
+    var showTriggerEditor by remember { mutableStateOf(false) }
+    var triggerLocationGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var triggerBluetoothGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 31 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val triggerPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        triggerLocationGranted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.NEARBY_WIFI_DEVICES] == true
+        triggerBluetoothGranted = Build.VERSION.SDK_INT < 31 ||
+            results[Manifest.permission.BLUETOOTH_CONNECT] == true
+    }
+    fun requestTriggerPermissions(type: io.github.bonfiglioalessio.openlauncher.trellis.model.TriggerType) {
+        triggerPermissionLauncher.launch(
+            when (type) {
+                io.github.bonfiglioalessio.openlauncher.trellis.model.TriggerType.WIFI_SSID ->
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.NEARBY_WIFI_DEVICES,
+                    )
+                io.github.bonfiglioalessio.openlauncher.trellis.model.TriggerType.BLUETOOTH ->
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+                io.github.bonfiglioalessio.openlauncher.trellis.model.TriggerType.SCHEDULE ->
+                    arrayOf<String>()
+            }
+        )
+    }
 
     var isNotifAccessEnabled by remember {
         mutableStateOf(MediaNotificationListener.isEnabled(context))
@@ -512,6 +567,8 @@ fun SettingsScreen(
                 showClockScreen -> SettingsDestination.CLOCK
                 selectedCategory == SettingsCategory.APPEARANCE -> SettingsDestination.APPEARANCE
                 selectedCategory == SettingsCategory.HOME -> SettingsDestination.HOME
+                selectedCategory == SettingsCategory.FOCUS_PROFILES -> SettingsDestination.FOCUS_PROFILES
+                selectedCategory == SettingsCategory.CONTEXT_TRIGGERS -> SettingsDestination.CONTEXT_TRIGGERS
                 selectedCategory == SettingsCategory.NAVIGATION_AND_SEARCH -> SettingsDestination.NAVIGATION_AND_SEARCH
                 selectedCategory == SettingsCategory.SYSTEM_AND_BACKUP -> SettingsDestination.SYSTEM_AND_BACKUP
                 else -> SettingsDestination.HUB
@@ -672,7 +729,76 @@ fun SettingsScreen(
                             onGridColumnsChange = { columns ->
                                 scope.launch { prefsRepository.setGridColumns(columns) }
                             },
+                            onShowAgendaHeaderChange = { enabled ->
+                                scope.launch { prefsRepository.setShowAgendaHeader(enabled) }
+                            },
+                            onShowWeatherHeaderChange = { enabled ->
+                                scope.launch { prefsRepository.setShowWeatherHeader(enabled) }
+                            },
+                            onShowFocusDigestChange = { enabled ->
+                                scope.launch { prefsRepository.setShowFocusDigest(enabled) }
+                            },
+                            onShowFocusProfilesBarChange = { enabled ->
+                                scope.launch { prefsRepository.setShowFocusProfilesBar(enabled) }
+                            },
+                            onHeaderStyleChange = { style ->
+                                scope.launch { prefsRepository.setHeaderStyle(style) }
+                            },
                         )
+
+                        SettingsDestination.FOCUS_PROFILES -> {
+                            FocusProfilesSettingsContent(
+                                profiles = focusProfiles,
+                                activeProfileId = FocusProfilePolicy.resolveActiveProfile(
+                                    profiles = focusProfiles,
+                                    activeId = homePrefs.activeFocusProfileId,
+                                    isPro = isPro,
+                                )?.id,
+                                isPro = isPro,
+                                onAddProfile = {
+                                    if (ProFeatures.canCreateProfile(isPro, focusProfiles.size)) {
+                                        editingProfile = null
+                                        showProfileEditor = true
+                                    } else {
+                                        showProPrompt = true
+                                    }
+                                },
+                                onEditProfile = { profile ->
+                                    editingProfile = profile
+                                    showProfileEditor = true
+                                },
+                                onDeleteProfile = { profile ->
+                                    deletingProfile = profile
+                                },
+                                onSetActiveProfile = { id ->
+                                    viewModel.setActiveFocusProfile(id)
+                                },
+                                onEditAppRules = { profile ->
+                                    rulesProfile = profile
+                                },
+                            )
+                        }
+
+                        SettingsDestination.CONTEXT_TRIGGERS -> {
+                            ContextTriggersSettingsContent(
+                                triggers = contextTriggers,
+                                profiles = focusProfiles,
+                                isPro = isPro,
+                                permissionState = TriggerPermissionState(
+                                    locationGranted = triggerLocationGranted,
+                                    bluetoothGranted = triggerBluetoothGranted,
+                                ),
+                                onAddTrigger = { showTriggerEditor = true },
+                                onToggleTrigger = { trigger, enabled ->
+                                    viewModel.setContextTriggerEnabled(trigger.id, enabled)
+                                },
+                                onDeleteTrigger = { trigger ->
+                                    viewModel.deleteContextTrigger(trigger.id)
+                                },
+                                onRequestPermissions = ::requestTriggerPermissions,
+                                onProLocked = { showProPrompt = true },
+                            )
+                        }
 
                         SettingsDestination.NAVIGATION_AND_SEARCH -> {
                             val quickButtonTap = homePrefs.resolvedQuickButtonTap
@@ -736,6 +862,11 @@ fun SettingsScreen(
 
                         SettingsDestination.SYSTEM_AND_BACKUP -> SystemAndBackupSettingsContent(
                             selectedLanguageLabel = selectedLanguageLabel,
+                            isPro = isPro,
+                            devProUnlock = devProUnlock,
+                            onDevProUnlockChange = { enabled ->
+                                viewModel.setDevProUnlock(enabled)
+                            },
                             onExportBackup = { showExportBackup = true },
                             onImportBackup = {
                                 // Some file managers label .json files as plain text or binary.
@@ -1176,6 +1307,90 @@ fun SettingsScreen(
                 }
             },
             onDismiss = { showSupportSheet = false },
+        )
+    }
+
+    if (showProfileEditor) {
+        FocusProfileEditDialog(
+            profile = editingProfile,
+            onDismiss = { showProfileEditor = false },
+            onSave = { name, accentHex, dimAmount, filterNotifications ->
+                val existing = editingProfile
+                val profile = if (existing == null) {
+                    FocusProfileEntity(
+                        name = name,
+                        accentHex = accentHex,
+                        dimAmount = dimAmount,
+                        filterNotifications = filterNotifications,
+                    )
+                } else {
+                    existing.copy(
+                        name = name,
+                        accentHex = accentHex,
+                        dimAmount = dimAmount,
+                        filterNotifications = filterNotifications,
+                    )
+                }
+                viewModel.saveFocusProfile(profile)
+                showProfileEditor = false
+            },
+        )
+    }
+
+    deletingProfile?.let { profile ->
+        FocusProfileDeleteDialog(
+            profileName = profile.name,
+            onConfirm = {
+                viewModel.deleteFocusProfile(profile.id)
+                deletingProfile = null
+            },
+            onDismiss = { deletingProfile = null },
+        )
+    }
+
+    rulesProfile?.let { profile ->
+        val overridesFlow = remember(profile.id) {
+            viewModel.observeProfileAppOverrides(profile.id)
+        }
+        val overrides by overridesFlow.collectAsStateWithLifecycle(
+            initialValue = emptyList<FocusProfileAppEntity>(),
+        )
+        ProfileAppRulesDialog(
+            profile = profile,
+            apps = appList
+                .filterNot { it.isPrivateSpace }
+                .sortedBy { it.appLabel.lowercase() },
+            overrides = overrides,
+            onOverrideChange = { appKey, isPinned, isHidden, swipeUpActionUri ->
+                viewModel.updateProfileAppOverride(
+                    profileId = profile.id,
+                    appKey = appKey,
+                    isPinned = isPinned,
+                    isHidden = isHidden,
+                    swipeUpActionUri = swipeUpActionUri,
+                )
+            },
+            onDismiss = { rulesProfile = null },
+        )
+    }
+
+    if (showProPrompt) {
+        ProPromptDialog(
+            onDismiss = { showProPrompt = false },
+            onOpenProSettings = {
+                selectedCategory = SettingsCategory.SYSTEM_AND_BACKUP
+            },
+        )
+    }
+
+    if (showTriggerEditor) {
+        ContextTriggerEditDialog(
+            profiles = focusProfiles,
+            onDismiss = { showTriggerEditor = false },
+            onSave = { type, value, profileId ->
+                viewModel.addContextTrigger(profileId, type, value)
+                showTriggerEditor = false
+            },
         )
     }
 }

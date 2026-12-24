@@ -175,6 +175,21 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val digestViewModel: FocusDigestViewModel = hiltViewModel()
+    val digestState by digestViewModel.state.collectAsStateWithLifecycle()
+    var isCalendarGranted by remember {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.READ_CALENDAR,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val agendaPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        isCalendarGranted = granted
+    }
     val resources = LocalResources.current
     val view = LocalView.current
     val density = LocalDensity.current
@@ -202,6 +217,8 @@ fun HomeScreen(
     val resolvedQuickChips by viewModel.resolvedQuickChips.collectAsStateWithLifecycle()
     val resolvedHomeWidgets by viewModel.resolvedHomeWidgets.collectAsStateWithLifecycle()
     val resolvedFolderWidgets by viewModel.resolvedFolderWidgets.collectAsStateWithLifecycle()
+    val visibleFocusProfiles by viewModel.visibleFocusProfiles.collectAsStateWithLifecycle()
+    val activeFocusProfile by viewModel.activeFocusProfile.collectAsStateWithLifecycle()
     val widgetController = LocalWidgetActionController.current
 
     val haptic = LocalHapticFeedback.current
@@ -309,6 +326,7 @@ fun HomeScreen(
                 Lifecycle.Event.ON_RESUME -> {
                     nowMillis = System.currentTimeMillis()
                     viewModel.refreshCalendar()
+                    digestViewModel.refreshAccess()
                 }
                 Lifecycle.Event.ON_STOP -> {
                     NotificationPreviewStore.setHomeActive(false)
@@ -625,6 +643,8 @@ fun HomeScreen(
     }
 
     val dimAlpha = (homePrefs.wallpaperDimPercent.coerceIn(0, 70)) / 100f
+    val activeProfileDim = activeFocusProfile?.dimAmount?.coerceIn(0f, 1f) ?: 0f
+    val effectiveDimAlpha = (dimAlpha + activeProfileDim).coerceIn(0f, 0.92f)
     val bottomBarMode = BottomBarMode.fromId(homePrefs.bottomBarMode)
     val webSearchEngine = WebSearchEngine.fromId(homePrefs.webSearchEngine)
     val homeDarkText = LocalHomeDarkText.current
@@ -642,7 +662,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (dimAlpha > 0f) Modifier.background(Color.Black.copy(alpha = dimAlpha))
+                    if (effectiveDimAlpha > 0f) Modifier.background(Color.Black.copy(alpha = effectiveDimAlpha))
                     else Modifier
                 ),
         ) {
@@ -764,7 +784,8 @@ fun HomeScreen(
                 if (homePrefs.showHomeWidgets) pickUpcomingGlanceItem(todoTasks, calendarEvents, nowMillis)
                 else null
             }
-            val hasUpcomingCard = upcomingItem != null
+            val visibleUpcomingItem = upcomingItem.takeIf { homePrefs.showAgendaHeader }
+            val hasUpcomingCard = visibleUpcomingItem != null
             val hasTodoCard = homePrefs.showHomeWidgets && if (upcomingItem is UpcomingGlanceItem.Task) {
                 todoTasks.any { it.id != upcomingItem.task.id }
             } else {
@@ -880,7 +901,7 @@ fun HomeScreen(
                                 hasGlanceContent = hasGlanceContent,
                                 glanceContent = {
                                     HomeGlanceSection(
-                                        upcomingItem = upcomingItem,
+                                        upcomingItem = visibleUpcomingItem,
                                         todoTasks = todoTasks,
                                         nowMillis = nowMillis,
                                         inCarousel = true,
@@ -918,7 +939,7 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
                             }
                             HomeGlanceSection(
-                                upcomingItem = upcomingItem,
+                                upcomingItem = visibleUpcomingItem,
                                 todoTasks = todoTasks,
                                 nowMillis = nowMillis,
                                 onOpenTimeline = { viewModel.openTimeline() },
@@ -941,6 +962,78 @@ fun HomeScreen(
                 } else if (homePrefs.showClock) {
                     item(key = "home_header_spacer") {
                         Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
+
+                val showProfileBar = homePrefs.showFocusProfilesBar && visibleFocusProfiles.isNotEmpty()
+                val showDigestCard = homePrefs.showFocusDigest
+                val showAgendaCard = homePrefs.showAgendaHeader
+                if (showProfileBar || showDigestCard || showAgendaCard) {
+                    val agendaItem = if (showAgendaCard) {
+                        pickUpcomingGlanceItem(todoTasks, calendarEvents, nowMillis)
+                    } else {
+                        null
+                    }
+                    val agendaLabel = agendaItem?.title
+                    val agendaState = io.github.bonfiglioalessio.openlauncher.trellis.agenda.resolveAgendaHeaderState(
+                        isLoading = false,
+                        permissionGranted = isCalendarGranted,
+                        upcomingLabel = agendaLabel,
+                    )
+                    item(key = "home_shared_top_slot") {
+                        HomeSharedTopSlot(
+                            modifier = Modifier.padding(top = 12.dp),
+                            compact = homePrefs.resolvedHeaderStyle ==
+                                io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle.COMPACT,
+                            header = if (showAgendaCard) {
+                                {
+                                    AgendaHeaderCard(
+                                        state = agendaState,
+                                        onRequestCalendarAccess = {
+                                            agendaPermissionLauncher.launch(
+                                                android.Manifest.permission.READ_CALENDAR,
+                                            )
+                                        },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            profileBar = if (showProfileBar) {
+                                {
+                                    HomeProfileBar(
+                                        profiles = visibleFocusProfiles,
+                                        activeProfileId = activeFocusProfile?.id
+                                            ?: visibleFocusProfiles.first().id,
+                                        onSelectProfile = viewModel::selectActiveProfile,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            digest = if (showDigestCard) {
+                                {
+                                    FocusDigestCard(
+                                        state = digestState,
+                                        onEnableAccess = {
+                                            digestViewModel.refreshAccess()
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }
+                                        },
+                                        onClear = digestViewModel::clear,
+                                        accentColor = activeFocusProfile?.let {
+                                            focusAccentColor(it.accentHex)
+                                        },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
 

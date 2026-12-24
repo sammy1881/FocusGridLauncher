@@ -8,12 +8,14 @@ import org.junit.Test
 class SettingsCategoryTest {
 
     @Test
-    fun `categories are ordered into four distinct groups with unique resources`() {
+    fun `categories are ordered into six distinct groups with unique resources`() {
         val entries = SettingsCategory.entries
         assertEquals(
             listOf(
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.HOME,
+                SettingsCategory.FOCUS_PROFILES,
+                SettingsCategory.CONTEXT_TRIGGERS,
                 SettingsCategory.NAVIGATION_AND_SEARCH,
                 SettingsCategory.SYSTEM_AND_BACKUP,
             ),

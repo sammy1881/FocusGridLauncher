@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Ported pure Trellis logic modules with JVM tests: `ProFeatures`, context trigger evaluator, schedule logic, weather code/mood mapping, focus timer, day summary, relative time, app classifier, and wallpaper/header theming maths.
 - Added `HomeLayoutMode` (List / Icon Grid / Folders) preference foundation, backup support, and a first pass of List / Icon Grid / Folders home rendering plus Settings selection.
 - Added Trellis strings and preferences scaffolding for agenda/weather/digest/profile bars (no behavior yet).
+- **Focus profiles** (Room v12): seeded Personal/Work profiles, Home profile bar with accent/dim and per-profile app rules, Settings editor with Pro gating above 2 profiles.
+- **Context triggers** (Room v13): schedule/Wi-Fi/Bluetooth triggers with a Settings management UI, a Quick Settings tile, an inexact 15-minute `AlarmManager` fallback plus a unique WorkManager periodic fallback (`KEEP`), and lowest-ID conflict resolution.
+- **Focus Digest** (Room v14): opt-in notification filtering with persist-before-cancel, a Home digest card/sheet, free/Pro retention caps (50/200) pruned on downgrade, and backup exclusion.
+- **Agenda + header**: agenda header states (permission/empty/upcoming) wired to `showAgendaHeader`; a `WeatherProvider` interface with a Breezy companion provider that stays `null` until a production contract exists (weather toggle disabled, zero `INTERNET`); standard/compact header style choice backed up with other prefs.
 
 ### Upstream — Added
 

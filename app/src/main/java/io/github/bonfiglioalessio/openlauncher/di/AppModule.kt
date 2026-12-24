@@ -5,7 +5,11 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.bonfiglioalessio.openlauncher.data.db.FavoriteDao
+import io.github.bonfiglioalessio.openlauncher.data.db.ContextTriggerDao
+import io.github.bonfiglioalessio.openlauncher.data.db.DigestNotificationDao
 import io.github.bonfiglioalessio.openlauncher.data.db.FolderDao
+import io.github.bonfiglioalessio.openlauncher.data.db.FocusProfileAppDao
+import io.github.bonfiglioalessio.openlauncher.data.db.FocusProfileDao
 import io.github.bonfiglioalessio.openlauncher.data.db.HomeShortcutDao
 import io.github.bonfiglioalessio.openlauncher.data.db.OpenLauncherDatabase
 import io.github.bonfiglioalessio.openlauncher.data.db.SearchHistoryDao
@@ -161,6 +165,90 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS focus_profiles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                name TEXT NOT NULL,
+                accentHex TEXT NOT NULL DEFAULT '#3B82F6',
+                dimAmount REAL NOT NULL DEFAULT 0.25,
+                filterNotifications INTEGER NOT NULL DEFAULT 0,
+                isBuiltIn INTEGER NOT NULL DEFAULT 0,
+                orderIndex INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS focus_profile_apps (
+                profileId INTEGER NOT NULL,
+                appKey TEXT NOT NULL,
+                isPinned INTEGER,
+                isHidden INTEGER,
+                swipeUpActionUri TEXT,
+                PRIMARY KEY(profileId, appKey)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_focus_profile_apps_profileId ON focus_profile_apps(profileId)"
+        )
+        db.execSQL(
+            "INSERT OR IGNORE INTO focus_profiles (id, name, accentHex, dimAmount, filterNotifications, isBuiltIn, orderIndex) " +
+                "VALUES (1, 'Personal', '#FFB300', 0.25, 0, 1, 0)"
+        )
+        db.execSQL(
+            "INSERT OR IGNORE INTO focus_profiles (id, name, accentHex, dimAmount, filterNotifications, isBuiltIn, orderIndex) " +
+                "VALUES (2, 'Work', '#3B82F6', 0.30, 0, 1, 1)"
+        )
+    }
+}
+
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS context_triggers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                profileId INTEGER NOT NULL,
+                triggerType TEXT NOT NULL,
+                triggerValue TEXT NOT NULL,
+                isEnabled INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_context_triggers_profileId ON context_triggers(profileId)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS index_context_triggers_isEnabled ON context_triggers(isEnabled)"
+        )
+    }
+}
+
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS digest_notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                notificationKey TEXT NOT NULL,
+                packageName TEXT NOT NULL,
+                appLabel TEXT,
+                title TEXT,
+                text TEXT,
+                postedAt INTEGER NOT NULL,
+                profileId INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_digest_notifications_notificationKey ON digest_notifications(notificationKey)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_digest_notifications_profileId_postedAt ON digest_notifications(profileId, postedAt)")
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
@@ -173,7 +261,7 @@ object AppModule {
             OpenLauncherDatabase::class.java,
             "openlauncher.db"
         )
-            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+            .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }
@@ -192,4 +280,16 @@ object AppModule {
 
     @Provides
     fun provideHomeShortcutDao(database: OpenLauncherDatabase): HomeShortcutDao = database.homeShortcutDao()
+
+    @Provides
+    fun provideFocusProfileDao(database: OpenLauncherDatabase): FocusProfileDao = database.focusProfileDao()
+
+    @Provides
+    fun provideFocusProfileAppDao(database: OpenLauncherDatabase): FocusProfileAppDao = database.focusProfileAppDao()
+
+    @Provides
+    fun provideContextTriggerDao(database: OpenLauncherDatabase): ContextTriggerDao = database.contextTriggerDao()
+
+    @Provides
+    fun provideDigestNotificationDao(database: OpenLauncherDatabase): DigestNotificationDao = database.digestNotificationDao()
 }

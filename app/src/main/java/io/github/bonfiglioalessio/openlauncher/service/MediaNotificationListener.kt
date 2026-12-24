@@ -12,6 +12,11 @@ import android.os.UserManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.bonfiglioalessio.openlauncher.data.model.DigestNotificationEntity
+import io.github.bonfiglioalessio.openlauncher.data.repository.DigestNotificationRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.EntitlementRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.FocusProfileRepository
 import io.github.bonfiglioalessio.openlauncher.data.notification.NotificationPreviewStore
 import io.github.bonfiglioalessio.openlauncher.data.notification.RawNotificationInfo
 import io.github.bonfiglioalessio.openlauncher.data.notification.buildHubNotifications
@@ -19,6 +24,13 @@ import io.github.bonfiglioalessio.openlauncher.R
 import io.github.bonfiglioalessio.openlauncher.data.notification.buildNotificationPreviews
 import io.github.bonfiglioalessio.openlauncher.util.AppLocale
 import io.github.bonfiglioalessio.openlauncher.util.sendPendingIntent
+import io.github.bonfiglioalessio.openlauncher.trellis.notification.NotificationFilterPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -26,7 +38,13 @@ import java.util.concurrent.ConcurrentHashMap
  * notification count badges, the in-RAM Notification Hub and the inline lists under app rows. Stores zero data to disk,
  * and holds zero Bitmaps/PendingIntents.
  */
+@AndroidEntryPoint
 class MediaNotificationListener : NotificationListenerService() {
+
+    @Inject lateinit var digestRepository: DigestNotificationRepository
+    @Inject lateinit var profileRepository: FocusProfileRepository
+    @Inject lateinit var entitlementRepository: EntitlementRepository
+    private val digestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val syncThread = HandlerThread("MediaNotificationSync").apply { start() }
     private val syncHandler = Handler(syncThread.looper)
@@ -76,6 +94,7 @@ class MediaNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn?.let(::handleDigest)
         if (NotificationPreviewStore.shouldSyncLive && sbn?.packageName != packageName) {
             scheduleSync(immediate = false)
         }
@@ -99,6 +118,7 @@ class MediaNotificationListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        digestScope.cancel()
         syncHandler.removeCallbacks(syncRunnable)
         appLabelCache.clear()
         localizedResourcesCache = null
@@ -107,6 +127,44 @@ class MediaNotificationListener : NotificationListenerService() {
         NotificationPreviewStore.registerOpenHook(null)
         syncThread.quitSafely()
         super.onDestroy()
+    }
+
+    private fun handleDigest(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
+        val notification = sbn.notification ?: return
+        digestScope.launch {
+            runCatching {
+                val isPro = entitlementRepository.isPro.value
+                val profile = profileRepository.resolveActiveProfile(isPro) ?: return@runCatching
+                val filtering = NotificationFilterPolicy.shouldFilter(
+                    profileFilteringEnabled = profile.filterNotifications,
+                    isOwnNotification = sbn.packageName == packageName,
+                    isOngoing = notification.flags and Notification.FLAG_ONGOING_EVENT != 0,
+                    isForegroundService = notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0,
+                    isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+                    category = notification.category,
+                )
+                if (!filtering) return@runCatching
+                val extras = notification.extras
+                val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                val text = (extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                    ?: extras?.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+                val appLabel = resolveAppLabel(sbn.packageName)
+                digestRepository.record(
+                    DigestNotificationEntity(
+                        notificationKey = sbn.key,
+                        packageName = sbn.packageName,
+                        appLabel = appLabel,
+                        title = title,
+                        text = text,
+                        postedAt = sbn.postTime,
+                        profileId = profile.id,
+                    ),
+                    isPro = isPro,
+                )
+                runCatching { cancelNotification(sbn.key) }
+            }
+        }
     }
 
     private fun openNotification(context: Context, key: String): Boolean {

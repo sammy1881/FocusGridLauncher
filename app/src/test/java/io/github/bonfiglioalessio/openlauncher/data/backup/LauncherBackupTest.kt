@@ -567,4 +567,46 @@ class LauncherBackupTest {
         assertEquals(true, plan.prefValues[PrefsRepository.SHOW_FOCUS_PROFILES_BAR])
     }
 
+    @Test
+    fun `activeFocusProfileId is never exported or restored because profile rows are not backed up`() {
+        val prefs = mutablePreferencesOf(
+            PrefsRepository.ACTIVE_FOCUS_PROFILE_ID to 2,
+        )
+        val json = encodeLauncherBackup(
+            LauncherBackup(
+                appVersion = null,
+                language = null,
+                settings = exportSettings(prefs, oldPhone),
+                home = emptyList(),
+                todos = null,
+            ),
+        )
+        assertFalse(json.contains(PrefsRepository.ACTIVE_FOCUS_PROFILE_ID.name))
+
+        val decoded = (decodeLauncherBackup(json) as BackupDecodeResult.Success).backup
+        assertFalse(PrefsRepository.ACTIVE_FOCUS_PROFILE_ID.name in decoded.settings.numbers.keys)
+
+        val plan = planRestore(decoded, target(emptyList()))
+        assertFalse(PrefsRepository.ACTIVE_FOCUS_PROFILE_ID in plan.prefValues)
+        assertFalse(RESTORED_PREF_KEYS.contains(PrefsRepository.ACTIVE_FOCUS_PROFILE_ID))
+    }
+
+    @Test
+    fun `developer Pro unlock is never exported or restored`() {
+        val prefs = mutablePreferencesOf(PrefsRepository.DEV_PRO_UNLOCK to true)
+        val json = encodeLauncherBackup(
+            LauncherBackup(
+                appVersion = null,
+                language = null,
+                settings = exportSettings(prefs, oldPhone),
+                home = emptyList(),
+                todos = null,
+            ),
+        )
+        assertFalse(json.contains(PrefsRepository.DEV_PRO_UNLOCK.name))
+        val decoded = (decodeLauncherBackup(json) as BackupDecodeResult.Success).backup
+        assertFalse(PrefsRepository.DEV_PRO_UNLOCK.name in decoded.settings.flags.keys)
+        assertFalse(RESTORED_PREF_KEYS.contains(PrefsRepository.DEV_PRO_UNLOCK))
+    }
+
 }

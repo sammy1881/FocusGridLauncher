@@ -21,6 +21,8 @@ import io.github.bonfiglioalessio.openlauncher.data.media.MediaPlaybackState
 import io.github.bonfiglioalessio.openlauncher.data.model.AppIndex
 import io.github.bonfiglioalessio.openlauncher.data.model.AppInfo
 import io.github.bonfiglioalessio.openlauncher.data.model.FavoriteApp
+import io.github.bonfiglioalessio.openlauncher.data.model.FocusProfileAppEntity
+import io.github.bonfiglioalessio.openlauncher.data.model.FocusProfileEntity
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderApp
 import io.github.bonfiglioalessio.openlauncher.data.model.FolderPlacement
 import io.github.bonfiglioalessio.openlauncher.data.model.HomeEntry
@@ -49,6 +51,8 @@ import io.github.bonfiglioalessio.openlauncher.data.notification.HubNotification
 import io.github.bonfiglioalessio.openlauncher.data.notification.NotificationPreviewStore
 import io.github.bonfiglioalessio.openlauncher.data.notification.groupNotificationsByApp
 import io.github.bonfiglioalessio.openlauncher.data.repository.AppRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.EntitlementRepository
+import io.github.bonfiglioalessio.openlauncher.data.repository.FocusProfileRepository
 import io.github.bonfiglioalessio.openlauncher.data.repository.HomeFolderRepository
 import io.github.bonfiglioalessio.openlauncher.data.repository.HomePrefs
 import io.github.bonfiglioalessio.openlauncher.data.repository.HomeShortcutRepository
@@ -60,6 +64,8 @@ import io.github.bonfiglioalessio.openlauncher.util.AppIconOverride
 import io.github.bonfiglioalessio.openlauncher.data.model.sanitizeCustomAppLabel
 import io.github.bonfiglioalessio.openlauncher.data.widget.HomeWidgetHostManager
 import io.github.bonfiglioalessio.openlauncher.data.widget.WidgetProviderItem
+import io.github.bonfiglioalessio.openlauncher.trellis.model.FocusProfilePolicy
+import io.github.bonfiglioalessio.openlauncher.trellis.pro.ProFeatures
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -137,6 +143,8 @@ class HomeViewModel internal constructor(
     private val folderDao: FolderDao? = null,
     private val shortcutRepository: HomeShortcutRepository? = null,
     private val contactsRepository: ContactsRepository? = null,
+    private val focusProfileRepository: FocusProfileRepository? = null,
+    private val entitlementRepository: EntitlementRepository? = null,
 ) : ViewModel() {
 
     @Inject
@@ -153,6 +161,8 @@ class HomeViewModel internal constructor(
         folderDao: FolderDao,
         shortcutRepository: HomeShortcutRepository,
         contactsRepository: ContactsRepository,
+        focusProfileRepository: FocusProfileRepository,
+        entitlementRepository: EntitlementRepository,
     ) : this(
         appRepository = appRepository,
         favoriteDao = favoriteDao,
@@ -168,6 +178,8 @@ class HomeViewModel internal constructor(
         folderDao = folderDao,
         shortcutRepository = shortcutRepository,
         contactsRepository = contactsRepository,
+        focusProfileRepository = focusProfileRepository,
+        entitlementRepository = entitlementRepository,
     )
 
     private val _uiMode = MutableStateFlow<HomeUiMode>(HomeUiMode.Home)
@@ -190,6 +202,40 @@ class HomeViewModel internal constructor(
     /** Icons the user picked (`appKey -> AppIconOverride.id`). */
     val customAppIcons: StateFlow<Map<String, String>> = prefsRepository.customAppIcons
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Local Pro entitlement (developer unlock in this phase). */
+    val isPro: StateFlow<Boolean> = (entitlementRepository?.isPro ?: flowOf(false))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** All Focus profiles in display order. */
+    val focusProfiles: StateFlow<List<FocusProfileEntity>> =
+        (focusProfileRepository?.observeProfiles() ?: flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Profiles selectable on the current entitlement (Free users get two). */
+    val visibleFocusProfiles: StateFlow<List<FocusProfileEntity>> = combine(
+        focusProfiles,
+        isPro,
+    ) { profiles, pro ->
+        if (pro) profiles else profiles.take(ProFeatures.MAX_FREE_PROFILES)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Resolved active profile, with Free-downgrade fallback to the first profile. */
+    val activeFocusProfile: StateFlow<FocusProfileEntity?> = combine(
+        focusProfiles,
+        prefsRepository.homePrefs.map { it.activeFocusProfileId }.distinctUntilChanged(),
+        isPro,
+    ) { profiles, activeId, pro ->
+        FocusProfilePolicy.resolveActiveProfile(profiles, activeId, pro)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeProfileOverrides: StateFlow<List<FocusProfileAppEntity>> =
+        activeFocusProfile.flatMapLatest { profile ->
+            val repo = focusProfileRepository
+            if (profile == null || repo == null) flowOf(emptyList())
+            else repo.observeProfileApps(profile.id)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
      * Installed apps under the names and icons the user picked. Everything shown on Home (A–Z,
@@ -314,13 +360,65 @@ class HomeViewModel internal constructor(
         folders,
         allFolderApps,
         labeledApps,
-        combine(homeShortcuts, liveShortcuts) { rows, live -> rows to live },
-    ) { favs, folderList, fApps, apps, (shortcutRows, live) ->
+        combine(homeShortcuts, liveShortcuts, activeProfileOverrides) { rows, live, overrides ->
+            Triple(rows, live, overrides)
+        },
+    ) { favs, folderList, fApps, apps, (shortcutRows, live, overrides) ->
         if (apps.isEmpty() && folderList.isEmpty()) emptyList()
-        else buildHomeEntries(favs, folderList, fApps, apps, shortcutRows, live)
+        else applyProfileOverrides(
+            entries = buildHomeEntries(favs, folderList, fApps, apps, shortcutRows, live),
+            overrides = overrides,
+        )
     }
         .flowOn(defaultDispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private fun applyProfileOverrides(
+        entries: List<HomeEntry>,
+        overrides: List<FocusProfileAppEntity>,
+    ): List<HomeEntry> {
+        if (overrides.isEmpty()) return entries
+        val hidden = overrides.filter { it.isHidden == true }.mapTo(HashSet()) { it.appKey }
+        val pinned = overrides.filter { it.isPinned == true }.mapTo(HashSet()) { it.appKey }
+        if (hidden.isEmpty() && pinned.isEmpty()) return entries
+        val filtered = entries.mapNotNull { entry ->
+            when (entry) {
+                is HomeEntry.App -> entry.takeUnless { it.appInfo.appKey in hidden }
+                is HomeEntry.Folder -> {
+                    if (hidden.isEmpty()) {
+                        entry
+                    } else {
+                        val visibleApps = entry.apps.filterNot { it.appKey in hidden }
+                        if (visibleApps.isEmpty() && visibleApps.size != entry.apps.size) null
+                        else entry.copy(apps = visibleApps)
+                    }
+                }
+                is HomeEntry.Shortcut -> entry.takeUnless { it.app.appKey in hidden }
+            }
+        }
+        if (pinned.isEmpty()) return filtered
+        fun HomeEntry.isPinnedEntry(): Boolean = when (this) {
+            is HomeEntry.App -> appInfo.appKey in pinned
+            is HomeEntry.Shortcut -> app.appKey in pinned
+            is HomeEntry.Folder -> false
+        }
+        val pinnedEntries = filtered.filter { it.isPinnedEntry() }
+        if (pinnedEntries.isEmpty()) return filtered
+        return pinnedEntries + filtered.filterNot { it.isPinnedEntry() }
+    }
+
+    /** Switches the active Focus profile; ignores unknown or entitlement-disallowed targets. */
+    fun selectActiveProfile(profileId: Int) {
+        val repo = focusProfileRepository ?: return
+        viewModelScope.launch(ioDispatcher) {
+            val profiles = repo.getProfiles()
+            val target = profiles.firstOrNull { it.id == profileId } ?: return@launch
+            val position = profiles.sortedWith(compareBy({ it.orderIndex }, { it.id }))
+                .indexOfFirst { it.id == target.id } + 1
+            if (!isPro.value && position > ProFeatures.MAX_FREE_PROFILES) return@launch
+            repo.setActiveProfile(target.id)
+        }
+    }
 
     val homePrefs: StateFlow<HomePrefs> = prefsRepository.homePrefs
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomePrefs())
@@ -568,6 +666,9 @@ class HomeViewModel internal constructor(
     init {
         viewModelScope.launch(ioDispatcher) {
             appRepository.refreshApps()
+        }
+        viewModelScope.launch(ioDispatcher) {
+            focusProfileRepository?.seedIfEmpty()
         }
         appRepository.registerCallback()
     }

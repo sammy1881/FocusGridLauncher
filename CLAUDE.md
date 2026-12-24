@@ -22,7 +22,7 @@ This file provides quick-reference instructions for Claude Code and other agents
 
 ## Key Commands
 
-- Unit tests (435 tests): `:app:testDebugUnitTest`
+- Unit tests: `:app:testDebugUnitTest`
 - Android Lint: `:app:lintDebug`
 - R8 release APK (~1.7 MB, auto-uses `key.properties` or local debug keystore): `:app:assembleRelease`
 - Debug APK: `:app:assembleDebug`
@@ -42,5 +42,7 @@ Uses pragmatic SemVer (`1.X.0` for feature batches, `1.X.Y` for fixes/packaging,
 
 ## Database & Permissions Notes
 
-- Room DB is at **v11** (`favorite_apps` with no foreign keys, `search_history`, `todo_tasks`, `home_folders` + `folder_apps`, and `home_shortcuts`, migrated up to `MIGRATION_10_11`; `home_folders.placement` stores `FolderPlacement` — home/drawer/both, and nullable `widgetId`/`widgetPackageName`/`widgetUserSerial`/`widgetHeight` store an optional Android widget per folder). Always scope profile queries/deletes by `(packageName, userHandleString)` without cross-profile collisions, and add a Robolectric migration test for any future schema bump.
-- Never grant `NotificationListenerService` access or bypass OS checks via ADB; `MediaNotificationListener` and `NotificationPreviewStore` keep all notification data strictly in-memory with zero disk storage.
+- Room DB is at **v14** (`favorite_apps` with no foreign keys, `search_history`, `todo_tasks`, `home_folders` + `folder_apps`, `home_shortcuts`, `focus_profiles` + `focus_profile_apps` via `MIGRATION_11_12`, `context_triggers` via `MIGRATION_12_13`, and `digest_notifications` via `MIGRATION_13_14`; `home_folders.placement` stores `FolderPlacement` — home/drawer/both, and nullable `widgetId`/`widgetPackageName`/`widgetUserSerial`/`widgetHeight` store an optional Android widget per folder). Always scope profile queries/deletes by `(packageName, userHandleString)` without cross-profile collisions, and add a Robolectric migration test for any future schema bump. Fresh installs seed Personal and Work profiles idempotently through `FocusProfileRepository.seedIfEmpty()`.
+- Zero `INTERNET` permission. Optional Context triggers request Wi-Fi/network, location and Bluetooth permissions; missing grants degrade silently, and Android's OS flow is the only way to grant them.
+- Never grant `NotificationListenerService` access or bypass OS checks via ADB; `MediaNotificationListener` and `NotificationPreviewStore` keep notification previews in memory. Focus Digest is the explicit opt-in exception: minimal filtered notification metadata is stored locally in Room, excluded from backups, never logged/sent, and cleared explicitly, by profile deletion, or by retention pruning.
+- Pro gating applies only to Trellis additions via `ProFeatures` + `EntitlementRepository` (local developer unlock only, no billing UI; developer unlock and active Focus profile ID are excluded from backups). Existing OpenLauncher features remain free.

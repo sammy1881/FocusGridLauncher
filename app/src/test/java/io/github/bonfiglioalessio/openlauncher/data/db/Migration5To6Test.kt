@@ -4,6 +4,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_5_6
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_6_7
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_7_8
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_8_9
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_9_10
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_10_11
+import io.github.bonfiglioalessio.openlauncher.di.MIGRATION_11_12
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
