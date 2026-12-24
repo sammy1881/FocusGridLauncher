@@ -182,7 +182,14 @@ fun HomeScreen(
     val digestState by digestViewModel.state.collectAsStateWithLifecycle()
     val agentViewModel: AgentViewModel = hiltViewModel()
     val agentPrefs by agentViewModel.prefs.collectAsStateWithLifecycle()
-    val agentCards = agentViewModel.cards()
+    val resolvedAgents by agentViewModel.resolved.collectAsStateWithLifecycle()
+    val expandedAgentKeys by agentViewModel.expandedKeys.collectAsStateWithLifecycle()
+    val agentCards = io.github.bonfiglioalessio.openlauncher.trellis.agents.AgentCardLayout.arrange(
+        agents = resolvedAgents,
+        pinnedAgentKeys = agentPrefs.pinnedAgents,
+        hiddenAgentKeys = agentPrefs.hiddenAgents,
+        expandedKeys = expandedAgentKeys,
+    )
     var isCalendarGranted by remember {
         mutableStateOf(
             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -255,7 +262,7 @@ fun HomeScreen(
     )
 
     LaunchedEffect(homePrefs.iconStyle, homePrefs.iconAccentMode) {
-        AppIconCache.iconStyleKey = "${homePrefs.iconStyle.lowercase()}|${homePrefs.iconAccentMode}"
+        AppIconCache.setIconStyle("${homePrefs.iconStyle.lowercase()}|${homePrefs.iconAccentMode}")
     }
 
     LaunchedEffect(homePrefs.iconPackPackage) {

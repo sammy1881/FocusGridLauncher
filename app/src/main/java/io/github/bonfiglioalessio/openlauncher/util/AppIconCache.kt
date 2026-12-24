@@ -105,6 +105,60 @@ object AppIconCache {
 
     /** A picked icon gets its own entry, so switching back to the default needs no eviction. */
     @Volatile var iconStyleKey: String = "original|wallpaper"
+
+    /** Applies a new style/accent: evicts cached bitmaps and bumps the generation so AppIcon recomposes. */
+    fun setIconStyle(newKey: String) {
+        if (newKey == iconStyleKey) return
+        iconStyleKey = newKey
+        packGeneration++
+        _iconGeneration.value = packGeneration
+        cache.evictAll()
+    }
+
+    private fun styled(bitmap: ImageBitmap): ImageBitmap {
+        if (iconStyleKey == "original|wallpaper") return bitmap
+        return runCatching { applyIconStyle(bitmap.asAndroidBitmap(), iconStyleKey).asImageBitmap() }
+            .getOrDefault(bitmap)
+    }
+
+    /** Renders TINTED/THEMED/OUTLINE styles; ORIGINAL returns the bitmap unchanged. */
+    internal fun applyIconStyle(bitmap: android.graphics.Bitmap, styleKey: String): android.graphics.Bitmap {
+        val (style, accentMode) = styleKey.split('|', limit = 2).let { it.getOrNull(0) to it.getOrNull(1) }
+        if (style == null || style == "original") return bitmap
+        val accent = when (accentMode) {
+            "system" -> 0xFF1C1C1E.toInt()
+            "custom" -> 0xFF8B5CF6.toInt()
+            else -> 0xFF3B82F6.toInt()
+        }
+        val size = bitmap.width.coerceAtMost(bitmap.height)
+        val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val radius = size * 0.24f
+        if (style == "tinted" || style == "themed") {
+            paint.color = accent and 0x00FFFFFF or (0x55 shl 24)
+            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        }
+        val scale = if (style == "outline") 0.78f else 0.72f
+        val target = (size * scale).toInt().coerceAtLeast(1)
+        val src = android.graphics.Rect((bitmap.width - target) / 2, (bitmap.height - target) / 2, (bitmap.width - target) / 2 + target, (bitmap.height - target) / 2 + target)
+        val dst = android.graphics.RectF((size - target) / 2f, (size - target) / 2f, (size + target) / 2f, (size + target) / 2f)
+        if (style == "themed") {
+            paint.colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_ATOP)
+            canvas.drawBitmap(bitmap, src, dst, paint)
+        } else if (style == "outline") {
+            paint.colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(bitmap, src, dst, paint)
+            paint.colorFilter = null
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.color = accent
+            paint.strokeWidth = (size * 0.03f).coerceAtLeast(1f)
+            canvas.drawRoundRect(android.graphics.RectF(1f, 1f, size.toFloat() - 1f, size.toFloat() - 1f), radius, radius, paint)
+        } else {
+            canvas.drawBitmap(bitmap, src, dst, paint)
+        }
+        return out
+    }
     private fun key(packageName: String, userSerialNumber: Long, sizePx: Int, iconOverrideId: String? = null): String =
         if (iconOverrideId == null) {
             "$packageName|$userSerialNumber|$sizePx|$iconStyleKey"
@@ -200,8 +254,9 @@ object AppIconCache {
                 )
             }
             if (rendered != null) {
-                if (packGeneration == startGen) cache.put(overrideKey, rendered)
-                return rendered
+                val styledOverride = styled(rendered)
+                if (packGeneration == startGen) cache.put(overrideKey, styledOverride)
+                return styledOverride
             }
         }
 
@@ -248,10 +303,11 @@ object AppIconCache {
             }
         } ?: return null
 
+        val styled = styled(bitmap)
         if (packGeneration == startGen) {
-            cache.put(cacheKey, bitmap)
+            cache.put(cacheKey, styled)
         }
-        return bitmap
+        return styled
     }
 
     suspend fun prewarmAll(
@@ -290,10 +346,11 @@ object AppIconCache {
                             sizePx = sizePx,
                         )
                         if (rendered != null && packGeneration == startGen) {
-                            if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(rendered))) {
+                            val styledRendered = styled(rendered)
+                            if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(styledRendered))) {
                                 break@prewarmLoop
                             }
-                            cache.put(cacheKey, rendered)
+                            cache.put(cacheKey, styledRendered)
                         }
                         yield()
                         continue
@@ -307,10 +364,11 @@ object AppIconCache {
                     )
                     if (themed != null) {
                         if (packGeneration == startGen) {
-                            if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(themed))) {
+                            val styledThemed = styled(themed)
+                            if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(styledThemed))) {
                                 break@prewarmLoop
                             }
-                            cache.put(cacheKey, themed)
+                            cache.put(cacheKey, styledThemed)
                         }
                         yield()
                         continue
@@ -350,10 +408,11 @@ object AppIconCache {
                             .asImageBitmap()
                     }
                     if (bitmap != null && packGeneration == startGen) {
-                        if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(bitmap))) {
+                        val styledBitmap = styled(bitmap)
+                        if (!shouldContinuePrewarm(cache.size(), iconBitmapSizeKb(styledBitmap))) {
                             break@prewarmLoop
                         }
-                        cache.put(cacheKey, bitmap)
+                        cache.put(cacheKey, styledBitmap)
                     }
                 } catch (_: Exception) {
                     // Skip broken icon

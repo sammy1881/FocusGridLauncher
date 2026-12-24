@@ -1211,7 +1211,7 @@ internal fun AgentsSettingsContent(
     if (candidates.isEmpty()) {
         Text(text = stringResource(R.string.agent_sources_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else {
-        candidates.take(40).forEach { app ->
+        candidates.forEach { app ->
             SettingsToggle(
                 title = app.appLabel,
                 subtitle = app.packageName,

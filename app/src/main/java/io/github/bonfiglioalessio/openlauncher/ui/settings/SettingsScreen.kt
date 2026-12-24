@@ -701,9 +701,21 @@ fun SettingsScreen(
                                     val wallpaper = io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInWallpaperCatalog.find(id)
                                     if (wallpaper != null) {
                                         runCatching {
-                                            val bitmap = android.graphics.BitmapFactory.decodeResource(resources, wallpaper.drawableRes)
-                                            if (bitmap != null) {
-                                                android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+                                            val drawable = androidx.core.content.ContextCompat.getDrawable(context, wallpaper.drawableRes)
+                                            if (drawable != null) {
+                                                val width = 1080
+                                                val height = 1920
+                                                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                                                val canvas = android.graphics.Canvas(bitmap)
+                                                drawable.setBounds(0, 0, width, height)
+                                                drawable.draw(canvas)
+                                                android.app.WallpaperManager.getInstance(context).setBitmap(
+                                                    bitmap,
+                                                    android.graphics.Rect(0, 0, width, height),
+                                                    true,
+                                                    android.app.WallpaperManager.FLAG_SYSTEM or
+                                                        android.app.WallpaperManager.FLAG_LOCK,
+                                                )
                                             }
                                         }
                                     }

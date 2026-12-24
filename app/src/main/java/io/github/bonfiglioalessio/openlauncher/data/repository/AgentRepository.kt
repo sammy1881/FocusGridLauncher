@@ -213,6 +213,7 @@ class AgentRepository @Inject constructor(
         MediaNotificationListener.notificationRemovedObserver = { sbn -> removeNotificationSnapshot(sbn) }
         MediaNotificationListener.connectionObserver = { connected -> onListenerConnected(connected) }
         notificationListenerConnected = runCatching { MediaNotificationListener.isConnected() }.getOrDefault(false)
+        if (notificationListenerConnected) MediaNotificationListener.rescanActiveNotifications()
         scope.launch {
             prefsRepository.agentPrefs.collect { prefs ->
                 _agentPrefs.value = prefs
@@ -249,6 +250,7 @@ class AgentRepository @Inject constructor(
         }
         publishAgents()
         publishAvailability()
+        if (connected) MediaNotificationListener.rescanActiveNotifications()
     }
 
     private fun reconcileSources(prefs: AgentPrefs) {
@@ -278,6 +280,7 @@ class AgentRepository @Inject constructor(
         if (prefs.companionEnabled && !companionEnabled) bindCompanion() else if (!prefs.companionEnabled && companionEnabled) unbindCompanion()
         publishAgents()
         publishAvailability()
+        if (notificationListenerConnected) MediaNotificationListener.rescanActiveNotifications()
     }
 
     private fun bindCompanion() {

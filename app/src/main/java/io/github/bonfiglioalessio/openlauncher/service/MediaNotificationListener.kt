@@ -334,6 +334,14 @@ class MediaNotificationListener : NotificationListenerService() {
 
         fun isConnected(): Boolean = activeInstance != null
 
+        /** Re-ingests every currently posted notification through the agent observer. */
+        fun rescanActiveNotifications() {
+            val instance = activeInstance ?: return
+            runCatching {
+                instance.activeNotifications?.forEach { sbn -> runCatching { notificationObserver?.invoke(sbn) } }
+            }
+        }
+
         /** Requests an explicit opt-in scan of currently posted notifications. */
         fun requestDigestScan(): Boolean {
             val instance = activeInstance ?: return false
