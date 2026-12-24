@@ -664,4 +664,14 @@
     <string name="settings_wallpaper_system">Ταπετσαρία συστήματος</string>
     <string name="settings_wallpaper_system_desc">Χρησιμοποιήστε το πρόγραμμα επιλογής ταπετσαρίας του συστήματος.</string>
     <string name="settings_icon_style">Icon style</string>
+    <string name="agent_space_title">Χώρος Πρακτόρων</string>
+    <string name="agent_space_summary">%1$d ενεργοί · %2$d περιμένουν απάντηση · %3$d ολοκληρώθηκαν · %4$d παλαιά · %5$d πηγές</string>
+    <string name="agent_space_cancel_all">Ακύρωση όλων (%1$d)</string>
+    <string name="agent_space_filter_all">Όλοι</string>
+    <string name="agent_space_filter_needs_reply">Ανάμονη απάντησης</string>
+    <string name="agent_space_filter_active">Ενεργοί</string>
+    <string name="agent_space_filter_complete">Ολοκληρωμένοι</string>
+    <string name="agent_space_filter_stale">Παλαιά</string>
+    <string name="agent_space_search">Αναζήτηση πρακτόρων…</string>
+    <string name="agent_space_empty">Κανένας πράκτορας δεν ταιριάζει σε αυτό το φίλτρο.</string>
 </resources>

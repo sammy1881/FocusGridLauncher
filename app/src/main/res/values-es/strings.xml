@@ -668,4 +668,14 @@
     <string name="settings_wallpaper_system">Fondo del sistema</string>
     <string name="settings_wallpaper_system_desc">Usa el selector de fondos del sistema.</string>
     <string name="settings_icon_style">Icon style</string>
+    <string name="agent_space_title">Espacio de agentes</string>
+    <string name="agent_space_summary">%1$d activos · %2$d esperando respuesta · %3$d completados · %4$d obsoletos · %5$d fuentes</string>
+    <string name="agent_space_cancel_all">Cancelar todo (%1$d)</string>
+    <string name="agent_space_filter_all">Todos</string>
+    <string name="agent_space_filter_needs_reply">Esperando respuesta</string>
+    <string name="agent_space_filter_active">Activos</string>
+    <string name="agent_space_filter_complete">Completados</string>
+    <string name="agent_space_filter_stale">Obsoletos</string>
+    <string name="agent_space_search">Buscar agentes…</string>
+    <string name="agent_space_empty">Ningún agente coincide con este filtro.</string>
 </resources>

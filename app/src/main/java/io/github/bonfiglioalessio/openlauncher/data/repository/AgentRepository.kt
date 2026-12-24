@@ -477,6 +477,10 @@ class AgentRepository @Inject constructor(
         return false
     }
 
+    /** Cancels every cancellable card; returns how many sources acknowledged. */
+    fun cancelAll(cards: List<io.github.bonfiglioalessio.openlauncher.trellis.agents.AgentCardModel>): Int =
+        cards.count { cancelAgent(it) }
+
     /**
      * Routes an explicit user reply. Fails as Expired when [expectedRevision] no longer matches
      * the latest snapshot, and returns Rejected/Expired instead of a false success.

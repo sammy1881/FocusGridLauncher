@@ -662,4 +662,14 @@
     <string name="settings_wallpaper_system">System wallpaper</string>
     <string name="settings_wallpaper_system_desc">Use the system wallpaper picker instead.</string>
     <string name="settings_icon_style">Icon style</string>
+    <string name="agent_space_title">Agent Space</string>
+    <string name="agent_space_summary">%1$d active · %2$d needs reply · %3$d complete · %4$d stale · %5$d sources</string>
+    <string name="agent_space_cancel_all">Cancel all (%1$d)</string>
+    <string name="agent_space_filter_all">All</string>
+    <string name="agent_space_filter_needs_reply">Needs reply</string>
+    <string name="agent_space_filter_active">Active</string>
+    <string name="agent_space_filter_complete">Complete</string>
+    <string name="agent_space_filter_stale">Stale</string>
+    <string name="agent_space_search">Search agents…</string>
+    <string name="agent_space_empty">No agents match this filter.</string>
 </resources>

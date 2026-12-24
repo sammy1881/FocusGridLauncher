@@ -31,6 +31,7 @@ object AgentCardLayout {
         pinnedAgentKeys: Set<String>,
         hiddenAgentKeys: Set<String>,
         expandedKeys: Set<String> = emptySet(),
+        includeCompleted: Boolean = false,
     ): List<AgentCardModel> {
         val cards = agents
             .filter { cardKey(it.snapshot) !in hiddenAgentKeys }
@@ -57,7 +58,8 @@ object AgentCardLayout {
                 )
             }
             .filter { card ->
-                card.status in activeStatuses || card.pinned || card.expanded || card.status == AgentStatus.ERROR
+                card.status in activeStatuses || card.pinned || card.expanded || card.status == AgentStatus.ERROR ||
+                    (includeCompleted && card.status == AgentStatus.COMPLETE)
             }
         return cards.sortedWith(
             compareBy<AgentCardModel>(

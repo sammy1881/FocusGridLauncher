@@ -41,6 +41,7 @@ class AgentViewModel @Inject constructor(
         pinnedAgentKeys = prefs.value.pinnedAgents,
         hiddenAgentKeys = prefs.value.hiddenAgents,
         expandedKeys = expandedKeys.value,
+        includeCompleted = true,
     )
 
     fun toggleExpanded(card: AgentCardModel) {
@@ -74,6 +75,7 @@ class AgentViewModel @Inject constructor(
 
     fun open(card: AgentCardModel): Boolean = agentRepository.openAgent(card)
     fun cancel(card: AgentCardModel): Boolean = agentRepository.cancelAgent(card)
+    fun cancelAll(cards: List<AgentCardModel>): Int = agentRepository.cancelAll(cards)
 
     suspend fun sendReply(card: AgentCardModel, expectedRevision: Long, text: String) =
         agentRepository.sendReply(card, expectedRevision, text)

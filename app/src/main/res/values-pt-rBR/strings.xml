@@ -662,4 +662,14 @@
     <string name="settings_wallpaper_system">Papel de parede do sistema</string>
     <string name="settings_wallpaper_system_desc">Use o seletor de papel de parede do sistema.</string>
     <string name="settings_icon_style">Icon style</string>
+    <string name="agent_space_title">Espaço de agentes</string>
+    <string name="agent_space_summary">%1$d ativos · %2$d aguardando resposta · %3$d concluídos · %4$d desatualizados · %5$d fontes</string>
+    <string name="agent_space_cancel_all">Cancelar tudo (%1$d)</string>
+    <string name="agent_space_filter_all">Todos</string>
+    <string name="agent_space_filter_needs_reply">Aguardando resposta</string>
+    <string name="agent_space_filter_active">Ativos</string>
+    <string name="agent_space_filter_complete">Concluídos</string>
+    <string name="agent_space_filter_stale">Desatualizados</string>
+    <string name="agent_space_search">Buscar agentes…</string>
+    <string name="agent_space_empty">Nenhum agente corresponde a este filtro.</string>
 </resources>

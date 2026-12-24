@@ -70,7 +70,7 @@ fun AgentCardsSection(
 }
 
 @Composable
-private fun AgentCard(
+fun AgentCard(
     card: AgentCardModel,
     onPin: (AgentCardModel, Boolean) -> Unit,
     onHide: (AgentCardModel, Boolean) -> Unit,

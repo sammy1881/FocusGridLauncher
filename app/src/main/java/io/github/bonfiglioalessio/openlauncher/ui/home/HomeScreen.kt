@@ -111,6 +111,7 @@ import io.github.bonfiglioalessio.openlauncher.data.notification.HubNotification
 import io.github.bonfiglioalessio.openlauncher.data.notification.NotificationPreviewStore
 import io.github.bonfiglioalessio.openlauncher.service.ScreenLockAccessibilityService
 import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentCardsSection
+import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentSpaceSection
 import io.github.bonfiglioalessio.openlauncher.ui.agents.AgentViewModel
 import io.github.bonfiglioalessio.openlauncher.ui.components.ClockBatteryHeader
 import io.github.bonfiglioalessio.openlauncher.ui.components.ExpandableAppRow
@@ -189,6 +190,7 @@ fun HomeScreen(
         pinnedAgentKeys = agentPrefs.pinnedAgents,
         hiddenAgentKeys = agentPrefs.hiddenAgents,
         expandedKeys = expandedAgentKeys,
+        includeCompleted = true,
     )
     var isCalendarGranted by remember {
         mutableStateOf(
@@ -1073,13 +1075,14 @@ fun HomeScreen(
 
                 if (agentPrefs.showAgentsOnHome && agentCards.isNotEmpty()) {
                     item(key = "home_agents") {
-                        AgentCardsSection(
+                        AgentSpaceSection(
                             cards = agentCards,
                             onPin = agentViewModel::setPinned,
                             onHide = agentViewModel::setHidden,
                             onToggleExpanded = agentViewModel::toggleExpanded,
                             onOpen = agentViewModel::open,
                             onCancel = agentViewModel::cancel,
+                            onCancelAll = agentViewModel::cancelAll,
                             onSendReply = agentViewModel::sendReply,
                             modifier = Modifier.padding(top = 12.dp),
                         )

@@ -661,4 +661,14 @@
     <string name="settings_wallpaper_system">Järjestelmän taustakuva</string>
     <string name="settings_wallpaper_system_desc">Käytä järjestelmän taustakuvavalitsinta.</string>
     <string name="settings_icon_style">Icon style</string>
+    <string name="agent_space_title">Agenttitila</string>
+    <string name="agent_space_summary">%1$d aktiivista · %2$d odottaa vastausta · %3$d valmiina · %4$d vanhentuneet · %5$d lähdettä</string>
+    <string name="agent_space_cancel_all">Peruuta kaikki (%1$d)</string>
+    <string name="agent_space_filter_all">Kaikki</string>
+    <string name="agent_space_filter_needs_reply">Odottaa vastausta</string>
+    <string name="agent_space_filter_active">Aktiiviset</string>
+    <string name="agent_space_filter_complete">Valmiit</string>
+    <string name="agent_space_filter_stale">Vanhentuneet</string>
+    <string name="agent_space_search">Etsi agentteja…</string>
+    <string name="agent_space_empty">Yksikään agentti ei vastaa tätä suodatinta.</string>
 </resources>
