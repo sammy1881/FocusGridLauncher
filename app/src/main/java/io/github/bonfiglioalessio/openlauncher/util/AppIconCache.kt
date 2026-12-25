@@ -160,7 +160,8 @@ object AppIconCache {
         val src = android.graphics.Rect((bitmap.width - target) / 2, (bitmap.height - target) / 2, (bitmap.width - target) / 2 + target, (bitmap.height - target) / 2 + target)
         val dst = android.graphics.RectF((size - target) / 2f, (size - target) / 2f, (size + target) / 2f, (size + target) / 2f)
         if (style == "themed") {
-            paint.colorFilter = android.graphics.PorterDuffColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_ATOP)
+            // Draw the bitmap normally on the accent tile: SRC_ATOP would tint the
+            // whole opaque icon square and hide the glyph.
             canvas.drawBitmap(bitmap, src, dst, paint)
         } else if (style == "outline") {
             paint.colorFilter = android.graphics.PorterDuffColorFilter(0xFFFFFFFF.toInt(), android.graphics.PorterDuff.Mode.SRC_IN)

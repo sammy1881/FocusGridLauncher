@@ -729,12 +729,30 @@ fun SettingsScreen(
                             onSelectBuiltInTheme = { theme ->
                                 scope.launch {
                                     prefsRepository.setSelectedThemeId(theme.id)
-                                    prefsRepository.setSelectedWallpaperId(theme.wallpaperIdForHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)))
+                                    val wallpaperId = theme.wallpaperIdForHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+                                    prefsRepository.setSelectedWallpaperId(wallpaperId)
                                     prefsRepository.setIconStyle(theme.iconStyle)
                                     prefsRepository.setIconShape(theme.iconShape)
                                     prefsRepository.setIconAccentMode(theme.accentMode)
                                     prefsRepository.setClockTheme(theme.clockTheme)
                                     prefsRepository.setPitchBlack(theme.pitchBlack)
+                                    // Apply the photo wallpaper immediately (day or night variant).
+                                    val wallpaper = io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInWallpaperCatalog.find(wallpaperId)
+                                    if (wallpaper != null) {
+                                        runCatching {
+                                            val drawable = androidx.core.content.ContextCompat.getDrawable(context, wallpaper.drawableRes)
+                                            if (drawable != null) {
+                                                val bitmap = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
+                                                val canvas = android.graphics.Canvas(bitmap)
+                                                drawable.setBounds(0, 0, 1080, 1920)
+                                                drawable.draw(canvas)
+                                                android.app.WallpaperManager.getInstance(context).setBitmap(
+                                                    bitmap, android.graphics.Rect(0, 0, 1080, 1920), true,
+                                                    android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             },
                         )
