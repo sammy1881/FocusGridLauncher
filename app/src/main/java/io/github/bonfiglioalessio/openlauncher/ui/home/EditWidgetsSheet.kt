@@ -107,6 +107,8 @@ fun EditWidgetsSheet(
     onMonochromeThemeChange: (Boolean) -> Unit = {},
     cornerRadiusDp: Int = WIDGET_CORNER_RADIUS_AUTO,
     onCornerRadiusChange: (Int) -> Unit = {},
+    placements: List<io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement> = emptyList(),
+    onPlacementsChange: (List<io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement>) -> Unit = {},
 ) {
     val editList = remember { activeWidgets.toMutableStateList() }
     var didReorder by remember { mutableStateOf(false) }
@@ -189,6 +191,8 @@ fun EditWidgetsSheet(
                 cornerRadiusDp = cornerRadiusDp,
                 resolvedCornerRadiusDp = resolvedCornerRadiusDp,
                 onCornerRadiusChange = onCornerRadiusChange,
+                placements = placements,
+                onPlacementsChange = onPlacementsChange,
                 onHeightChange = onHeightChange,
                 onReconfigure = onReconfigure,
                 onRemove = onRemove,
@@ -233,6 +237,8 @@ private fun WidgetManagerContent(
     cornerRadiusDp: Int,
     resolvedCornerRadiusDp: Int,
     onCornerRadiusChange: (Int) -> Unit,
+    placements: List<io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement>,
+    onPlacementsChange: (List<io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement>) -> Unit,
     onHeightChange: (WidgetCarouselHeight) -> Unit,
     onReconfigure: (Int) -> Unit,
     onRemove: (Int) -> Unit,
@@ -289,6 +295,61 @@ private fun WidgetManagerContent(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        if (placements.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.widget_stack_layout_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = SheetInk,
+            )
+            Text(
+                text = stringResource(R.string.widget_stack_layout_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SheetInk.copy(alpha = 0.65f),
+            )
+            placements.forEach { p ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "${p.appWidgetId}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = SheetInk,
+                        modifier = Modifier.weight(1f),
+                    )
+                    listOf(1, 2).forEach { span ->
+                        TextButton(
+                            onClick = {
+                                onPlacementsChange(placements.map {
+                                    if (it.appWidgetId == p.appWidgetId) it.copy(columnSpan = span) else it
+                                })
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(R.string.widget_stack_span, span),
+                                fontWeight = if (p.columnSpan == span) FontWeight.Bold else FontWeight.Normal,
+                                color = SheetInk,
+                            )
+                        }
+                    }
+                }
+                Slider(
+                    value = p.heightDp.toFloat(),
+                    onValueChange = { v ->
+                        onPlacementsChange(placements.map {
+                            if (it.appWidgetId == p.appWidgetId) it.copy(heightDp = v.toInt()) else it
+                        })
+                    },
+                    valueRange = 120f..320f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
 
         if (editList.isEmpty()) {
             val emptyShape = RoundedCornerShape(20.dp)

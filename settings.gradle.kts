@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "OpenLauncher"
-include(":app", ":agent-contract", ":notesassistant")
+include(":app", ":agent-contract", ":weathercompanion")

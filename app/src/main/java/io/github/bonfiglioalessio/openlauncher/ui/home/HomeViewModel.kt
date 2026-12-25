@@ -1257,6 +1257,12 @@ class HomeViewModel internal constructor(
         }
     }
 
+    fun setHomeWidgetPlacements(placements: List<io.github.bonfiglioalessio.openlauncher.data.model.WidgetPlacement>) {
+        viewModelScope.launch(ioDispatcher) {
+            prefsRepository.setHomeWidgetPlacements(placements)
+        }
+    }
+
     fun setWidgetCarouselHeight(heightId: String) {
         viewModelScope.launch(ioDispatcher) {
             prefsRepository.setWidgetCarouselHeight(heightId)

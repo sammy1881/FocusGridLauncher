@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bonfiglioalessio.openlauncher.R
 import io.github.bonfiglioalessio.openlauncher.data.model.AppInfo
+import io.github.bonfiglioalessio.openlauncher.data.notification.AppNotificationPreview
+import io.github.bonfiglioalessio.openlauncher.trellis.home.PopupContentPolicy
 import io.github.bonfiglioalessio.openlauncher.data.model.homeShortcutKey
 import io.github.bonfiglioalessio.openlauncher.util.AppShortcutItem
 import io.github.bonfiglioalessio.openlauncher.util.ShortcutConfigItem
@@ -60,6 +62,9 @@ fun AppActionModal(
     homeShortcutKeys: Set<String> = emptySet(),
     onToggleShortcutOnHome: ((AppShortcutItem) -> Unit)? = null,
     onCreateShortcut: ((ShortcutConfigItem) -> Unit)? = null,
+    notificationPreview: AppNotificationPreview? = null,
+    showNotificationPreviews: Boolean = false,
+    onOpenNotification: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -139,6 +144,25 @@ fun AppActionModal(
             Spacer(modifier = Modifier.height(6.dp))
             HorizontalDivider(color = SheetInk.copy(alpha = 0.10f))
             Spacer(modifier = Modifier.height(4.dp))
+
+            if (PopupContentPolicy.showNotifications(
+                    eligible = notificationPreview != null,
+                    hasAccess = showNotificationPreviews,
+                ) && notificationPreview != null
+            ) {
+                ModalActionRow(
+                    iconRes = R.drawable.ic_notifications,
+                    label = notificationPreview.summary,
+                    onClick = {
+                        onDismiss()
+                        onOpenNotification()
+                    },
+                )
+                HorizontalDivider(
+                    color = SheetInk.copy(alpha = 0.10f),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
 
             if (shortcuts.isNotEmpty() || configItems.isNotEmpty()) {
                 shortcuts.forEach { shortcut ->

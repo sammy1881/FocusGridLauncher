@@ -723,6 +723,7 @@ fun SettingsScreen(
                             },
                             onSelectIconStyle = { style -> scope.launch { prefsRepository.setIconStyle(style) } },
                             onSelectIconAccent = { mode -> scope.launch { prefsRepository.setIconAccentMode(mode) } },
+                            onSelectIconShape = { shape -> scope.launch { prefsRepository.setIconShape(shape) } },
                         )
 
                         SettingsDestination.HOME -> HomeSettingsContent(
@@ -776,6 +777,27 @@ fun SettingsScreen(
                             },
                             onShowFocusProfilesBarChange = { enabled ->
                                 scope.launch { prefsRepository.setShowFocusProfilesBar(enabled) }
+                            },
+                            onHapticFeedbackChange = { enabled ->
+                                scope.launch { prefsRepository.setHapticFeedback(enabled) }
+                            },
+                            onAllowHomeRotationChange = { enabled ->
+                                scope.launch { prefsRepository.setAllowHomeRotation(enabled) }
+                            },
+                            onShowBatteryChange = { enabled ->
+                                scope.launch { prefsRepository.setShowBattery(enabled) }
+                            },
+                            onShowClockDateChange = { enabled ->
+                                scope.launch { prefsRepository.setShowClockDate(enabled) }
+                            },
+                            onTwoColumnLargeScreenChange = { enabled ->
+                                scope.launch { prefsRepository.setTwoColumnLargeScreen(enabled) }
+                            },
+                            onSmartSortChange = { enabled ->
+                                scope.launch { prefsRepository.setSmartSort(enabled) }
+                            },
+                            onPitchBlackChange = { enabled ->
+                                scope.launch { prefsRepository.setPitchBlack(enabled) }
                             },
                             onHeaderStyleChange = { style ->
                                 scope.launch { prefsRepository.setHeaderStyle(style) }

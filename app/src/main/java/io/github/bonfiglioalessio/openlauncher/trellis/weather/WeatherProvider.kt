@@ -11,14 +11,29 @@ fun interface WeatherProvider {
 }
 
 /**
- * Breezy Weather companion contract. Breezy's content provider is still
- * experimental (debug builds only, per
- * https://github.com/breezy-weather/breezy-weather/discussions/2089), so until a
- * production-supported contract exists this provider always returns `null` and
- * the weather header stays disabled. Replace the body with the verified
- * provider query when Breezy documents package/provider, permission/export
- * rules and response schema.
+ * Trellis Weather companion contract: a separate app (module `:weathercompanion`)
+ * fetches Open-Meteo data and exposes one row via a content provider. Trellis
+ * only reads it — no network, no cache. Returns `null` when the companion is
+ * absent, stale (>3h), or the row is invalid.
  */
+class WeatherCompanionProvider(private val context: android.content.Context) : WeatherProvider {
+    override suspend fun getCurrentWeather(): WeatherNow? = runCatching {
+        val uri = android.net.Uri.parse("content://io.github.sammy1881.trellis.weathercompanion.provider/weather")
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@runCatching null
+            val temp = cursor.getDouble(cursor.getColumnIndexOrThrow("temp_c"))
+            val humidity = cursor.getInt(cursor.getColumnIndexOrThrow("humidity"))
+            val wind = cursor.getDouble(cursor.getColumnIndexOrThrow("wind_kmh"))
+            val code = cursor.getInt(cursor.getColumnIndexOrThrow("code"))
+            val fetchedAt = cursor.getLong(cursor.getColumnIndexOrThrow("fetched_at"))
+            if (temp < -60.0 || temp > 60.0 || humidity !in 0..100 || wind < 0.0) return@runCatching null
+            if (System.currentTimeMillis() - fetchedAt > 3 * 60 * 60 * 1000L) return@runCatching null
+            WeatherNow(temp, humidity, wind, code, fetchedAt)
+        }
+    }.getOrNull()
+}
+
+/** Legacy alias: Breezy contract still experimental, so this always returns `null`. */
 class BreezyWeatherProvider : WeatherProvider {
     override suspend fun getCurrentWeather(): WeatherNow? = null
 }

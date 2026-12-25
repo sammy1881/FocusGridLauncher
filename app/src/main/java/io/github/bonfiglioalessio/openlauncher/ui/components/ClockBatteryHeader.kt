@@ -68,6 +68,8 @@ fun ClockBatteryHeader(
     appFontPreset: String = AppFontPreset.DEFAULT.id,
     clockStyle: String = ClockStyle.OUTLINE.id,
     clockFormat: String = ClockFormat.SYSTEM.id,
+    showBattery: Boolean = true,
+    showDate: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -146,18 +148,20 @@ fun ClockBatteryHeader(
     val minutesFormat = remember(locale) { SimpleDateFormat("mm", locale) }
     val dateFormat = remember(locale) { SimpleDateFormat("EEE d MMM", locale) }
     val overlayTextColor = LocalOverlayText.current.text
-    val dateAnnotated = remember(date, batteryPercent, locale, overlayTextColor) {
-        val rawDate = dateFormat.format(date)
+    val dateAnnotated = remember(date, batteryPercent, locale, overlayTextColor, showBattery, showDate) {
+        val rawDate = if (showDate) dateFormat.format(date)
             .lowercase(locale)
             .replace(".", "")
             .replaceFirstChar { ch ->
                 if (ch.isLowerCase()) ch.titlecase(locale) else ch.toString()
-            }
+            } else ""
         buildAnnotatedString {
-            append(rawDate)
-            if (batteryPercent >= 0) {
-                withStyle(SpanStyle(color = overlayTextColor.copy(alpha = 0.50f))) {
-                    append("  ·  ")
+            if (rawDate.isNotEmpty()) append(rawDate)
+            if (showBattery && batteryPercent >= 0) {
+                if (rawDate.isNotEmpty()) {
+                    withStyle(SpanStyle(color = overlayTextColor.copy(alpha = 0.50f))) {
+                        append("  ·  ")
+                    }
                 }
                 withStyle(SpanStyle(color = overlayTextColor.copy(alpha = 0.90f))) {
                     append("$batteryPercent%")
@@ -189,6 +193,7 @@ fun ClockBatteryHeader(
                 onClick = onClockClick,
             ),
         )
+        if (dateAnnotated.isNotEmpty()) {
         Text(
             text = dateAnnotated,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -208,6 +213,7 @@ fun ClockBatteryHeader(
                     onClick = onDateClick,
                 ),
         )
+        }
     }
 }
 

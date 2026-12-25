@@ -129,6 +129,7 @@ internal fun AppearanceSettingsContent(
     onSelectWallpaper: (String?) -> Unit = {},
     onSelectIconStyle: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle) -> Unit = {},
     onSelectIconAccent: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) -> Unit = {},
+    onSelectIconShape: (String) -> Unit = {},
 ) {
     var textScaleSlider by remember(homePrefs.textSizeScale) {
         mutableFloatStateOf(homePrefs.textSizeScale)
@@ -258,6 +259,23 @@ internal fun AppearanceSettingsContent(
             ) {
                 Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
                     Text(text = mode.id.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    SectionHeader(stringResource(R.string.settings_icon_shape))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("none" to R.string.icon_shape_none, "squircle" to R.string.icon_shape_squircle, "circle" to R.string.icon_shape_circle, "rounded_square" to R.string.icon_shape_rounded_square).forEach { (id, labelRes) ->
+            val selected = homePrefs.iconShape == id
+            Surface(
+                onClick = { onSelectIconShape(id) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
+                    Text(text = stringResource(labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -608,6 +626,13 @@ internal fun HomeSettingsContent(
     onShowWeatherHeaderChange: (Boolean) -> Unit,
     onShowFocusDigestChange: (Boolean) -> Unit,
     onShowFocusProfilesBarChange: (Boolean) -> Unit,
+    onHapticFeedbackChange: (Boolean) -> Unit,
+    onAllowHomeRotationChange: (Boolean) -> Unit,
+    onShowBatteryChange: (Boolean) -> Unit,
+    onShowClockDateChange: (Boolean) -> Unit,
+    onTwoColumnLargeScreenChange: (Boolean) -> Unit,
+    onSmartSortChange: (Boolean) -> Unit,
+    onPitchBlackChange: (Boolean) -> Unit,
     onHeaderStyleChange: (io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.settings_section_home_style))
@@ -730,7 +755,7 @@ internal fun HomeSettingsContent(
         subtitle = stringResource(R.string.settings_show_weather_header_unavailable),
         checked = homePrefs.showWeatherHeader,
         onCheckedChange = onShowWeatherHeaderChange,
-        enabled = false,
+        enabled = true,
     )
     SettingsToggle(
         title = stringResource(R.string.settings_show_focus_digest),
@@ -743,6 +768,48 @@ internal fun HomeSettingsContent(
         subtitle = stringResource(R.string.settings_show_focus_profiles_bar_desc),
         checked = homePrefs.showFocusProfilesBar,
         onCheckedChange = onShowFocusProfilesBarChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_haptic_feedback),
+        subtitle = stringResource(R.string.settings_haptic_feedback_desc),
+        checked = homePrefs.hapticFeedback,
+        onCheckedChange = onHapticFeedbackChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_allow_home_rotation),
+        subtitle = stringResource(R.string.settings_allow_home_rotation_desc),
+        checked = homePrefs.allowHomeRotation,
+        onCheckedChange = onAllowHomeRotationChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_battery),
+        subtitle = stringResource(R.string.settings_show_battery_desc),
+        checked = homePrefs.showBattery,
+        onCheckedChange = onShowBatteryChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_show_clock_date),
+        subtitle = stringResource(R.string.settings_show_clock_date_desc),
+        checked = homePrefs.showClockDate,
+        onCheckedChange = onShowClockDateChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_two_column_large_screen),
+        subtitle = stringResource(R.string.settings_two_column_large_screen_desc),
+        checked = homePrefs.twoColumnLargeScreen,
+        onCheckedChange = onTwoColumnLargeScreenChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_smart_sort),
+        subtitle = stringResource(R.string.settings_smart_sort_desc),
+        checked = homePrefs.smartSort,
+        onCheckedChange = onSmartSortChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_pitch_black),
+        subtitle = stringResource(R.string.settings_pitch_black_desc),
+        checked = homePrefs.pitchBlack,
+        onCheckedChange = onPitchBlackChange,
     )
     SectionHeader(stringResource(R.string.settings_header_style))
     Text(

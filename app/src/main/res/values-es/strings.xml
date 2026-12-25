@@ -553,7 +553,7 @@
     <string name="settings_show_agenda_header">Agenda header</string>
     <string name="settings_show_agenda_header_desc">Show the next calendar event when calendar access is available.</string>
     <string name="settings_show_weather_header">Weather header</string>
-    <string name="settings_show_weather_header_unavailable">Requires the Breezy Weather companion app integration.</string>
+    <string name="settings_show_weather_header_unavailable">Requires the Trellis Weather companion app.</string>
     <string name="settings_show_focus_digest">Focus digest</string>
     <string name="settings_show_focus_digest_desc">Keep filtered notifications in a private on-device digest.</string>
     <string name="settings_show_focus_profiles_bar">Focus profiles</string>
@@ -678,4 +678,27 @@
     <string name="agent_space_filter_stale">Obsoletos</string>
     <string name="agent_space_search">Buscar agentes…</string>
     <string name="agent_space_empty">Ningún agente coincide con este filtro.</string>
+    <string name="settings_haptic_feedback">Haptic feedback</string>
+    <string name="settings_haptic_feedback_desc">Vibrate on taps and gestures</string>
+    <string name="settings_allow_home_rotation">Allow home screen rotation</string>
+    <string name="settings_allow_home_rotation_desc">Rotate the home screen when the device is rotated</string>
+    <string name="settings_show_battery">Show battery percentage</string>
+    <string name="settings_show_battery_desc">Show battery level on the home screen</string>
+    <string name="settings_show_clock_date">Show date under clock</string>
+    <string name="settings_show_clock_date_desc">Show the date below the clock</string>
+    <string name="settings_two_column_large_screen">Two-column layout on large screens</string>
+    <string name="settings_two_column_large_screen_desc">Only applied on large screens</string>
+    <string name="settings_smart_sort">Sort all apps by usage</string>
+    <string name="settings_smart_sort_desc">Prioritize most-used apps for each letter</string>
+    <string name="settings_pitch_black">Pitch-black theme</string>
+    <string name="settings_pitch_black_desc">Requires an active dark theme</string>
+    <string name="notes_assistant_app_name">Notes Assistant</string>
+    <string name="widget_stack_layout_title">Widget stack layout</string>
+    <string name="widget_stack_layout_desc">Choose width and height for each widget. Two half-width widgets share a row.</string>
+    <string name="widget_stack_span">%1$d col</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="icon_shape_none">None</string>
+    <string name="icon_shape_squircle">Squircle</string>
+    <string name="icon_shape_circle">Circle</string>
+    <string name="icon_shape_rounded_square">Rounded square</string>
 </resources>

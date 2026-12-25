@@ -15,7 +15,7 @@ object AgentCompanionProtocol {
     const val VERSION = 1
     const val PAYLOAD_KEY = "payload"
     const val ACTION_BIND = "io.github.sammy1881.trellis.agents.action.BIND_COMPANION"
-    const val COMPANION_PACKAGE = "io.github.sammy1881.trellis.notesassistant"
+    const val COMPANION_PACKAGE = "io.github.sammy1881.trellis"
     const val SERVICE_CLASS = "io.github.sammy1881.trellis.notesassistant.AgentCompanionService"
     const val SOURCE_ID = "companion:notes"
     const val AGENT_ID = "notes-assistant"

@@ -32,6 +32,7 @@ class OpenLauncherApp : Application() {
     }
 
     override fun onCreate() {
+        runCatching { io.github.sammy1881.trellis.notesassistant.NotesAssistantEngine.init(this) }
         super.onCreate()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             focusProfileRepository.seedIfEmpty()

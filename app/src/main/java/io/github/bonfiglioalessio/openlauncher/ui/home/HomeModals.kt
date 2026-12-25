@@ -215,6 +215,13 @@ internal fun BoxScope.HomeModalsHost(
                     userHandle = activeModalApp.userHandle,
                 )
             },
+            notificationPreview = notificationPreviews[activeModalApp.appKey],
+            showNotificationPreviews = homePrefs.showNotificationPreviews,
+            onOpenNotification = {
+                inlineNotificationActions.onOpen(
+                    inlineNotifications[activeModalApp.appKey]?.firstOrNull() ?: return@AppActionModal
+                )
+            },
             onDismiss = {
                 modals.modalApp = null
                 modals.modalFolderContextId = null
@@ -536,6 +543,8 @@ internal fun BoxScope.HomeModalsHost(
                     onReorder = { reordered -> viewModel.reorderHomeWidgets(reordered) },
                     onReconfigure = { id -> widgetController?.reconfigureWidget(id) },
                     onRemove = { id -> viewModel.removeHomeWidget(id) },
+                    placements = homePrefs.widgetPlacements,
+                    onPlacementsChange = { viewModel.setHomeWidgetPlacements(it) },
                     onAddWidget = { item -> widgetController?.addWidget(item) },
                     onDismiss = { modals.showEditWidgets = false },
                     modifier = Modifier.fillMaxWidth(),

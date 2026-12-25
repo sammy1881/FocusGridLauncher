@@ -85,6 +85,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 val LocalIconPackKey = compositionLocalOf<String?> { null }
+val LocalIconShape = compositionLocalOf<String> { "none" }
 
 val LocalIconGeneration = compositionLocalOf { 0 }
 
@@ -120,6 +121,7 @@ fun AppIcon(
     app: AppInfo,
     size: Dp,
     modifier: Modifier = Modifier,
+    iconShape: String = LocalIconShape.current,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -164,7 +166,14 @@ fun AppIcon(
             Image(
                 bitmap = bmp,
                 contentDescription = null,
-                modifier = Modifier.size(size),
+                modifier = Modifier.size(size).then(
+                    when (iconShape) {
+                        "circle" -> Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                        "rounded_square" -> Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        "squircle" -> Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        else -> Modifier
+                    }
+                ),
                 // Only white outline strokes are inverted; a picked colored icon stays as it is.
                 colorFilter = if (
                     LocalInvertOutlineIcons.current &&

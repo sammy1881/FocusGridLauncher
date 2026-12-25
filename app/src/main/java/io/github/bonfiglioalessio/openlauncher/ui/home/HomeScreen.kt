@@ -192,6 +192,7 @@ fun HomeScreen(
         expandedKeys = expandedAgentKeys,
         includeCompleted = true,
     )
+    var weatherNow by remember { mutableStateOf<io.github.bonfiglioalessio.openlauncher.trellis.weather.WeatherNow?>(null) }
     var isCalendarGranted by remember {
         mutableStateOf(
             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -222,6 +223,11 @@ fun HomeScreen(
     val hiddenAppKeys by viewModel.hiddenAppKeys.collectAsStateWithLifecycle()
     val homeShortcutKeys by viewModel.homeShortcutKeys.collectAsStateWithLifecycle()
     val homePrefs by viewModel.homePrefs.collectAsStateWithLifecycle()
+    LaunchedEffect(homePrefs.showWeatherHeader) {
+        weatherNow = if (homePrefs.showWeatherHeader) {
+            io.github.bonfiglioalessio.openlauncher.trellis.weather.WeatherCompanionProvider(context).getCurrentWeather()
+        } else null
+    }
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val notificationPreviews by viewModel.notificationPreviews.collectAsStateWithLifecycle()
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
@@ -673,6 +679,7 @@ fun HomeScreen(
     CompositionLocalProvider(
         LocalUse24hClock provides use24hClock,
         LocalIconPackKey provides activeIconPackKey,
+        io.github.bonfiglioalessio.openlauncher.ui.components.LocalIconShape provides homePrefs.iconShape,
         LocalIconGeneration provides iconGeneration,
         LocalOverlayText provides if (homeDarkText) LightWallpaperOverlayText else WallpaperOverlayText,
         LocalInvertOutlineIcons provides homeDarkText,
@@ -906,6 +913,19 @@ fun HomeScreen(
                             appFontPreset = homePrefs.appFontPreset,
                             clockStyle = homePrefs.clockStyle,
                             clockFormat = homePrefs.clockFormat,
+                            showBattery = homePrefs.showBattery,
+                            showDate = homePrefs.showClockDate,
+                        )
+                    }
+                }
+
+                if (homePrefs.showWeatherHeader && weatherNow != null) {
+                    item(key = "home_weather") {
+                        Text(
+                            text = "${weatherNow!!.icon} ${weatherNow!!.temperatureC.toInt()}° · ${weatherNow!!.description}",
+                            style = MaterialTheme.typography.bodyMedium.copy(shadow = LocalOverlayText.current.shadow),
+                            color = LocalOverlayText.current.textDim,
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                 }

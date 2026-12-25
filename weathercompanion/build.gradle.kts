@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.sammy1881.trellis.notesassistant"
+    namespace = "io.github.sammy1881.trellis.weathercompanion"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.sammy1881.trellis.notesassistant"
+        applicationId = "io.github.sammy1881.trellis.weathercompanion"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -20,13 +20,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    buildFeatures {
-        compose = true
-    }
+    buildFeatures { compose = true }
 }
 
 dependencies {
-    implementation(project(":agent-contract"))
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
@@ -34,5 +31,4 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.foundation)
-    implementation(libs.mlkit.genai.prompt)
 }

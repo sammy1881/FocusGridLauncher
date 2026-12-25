@@ -131,6 +131,7 @@ data class HomePrefs(
     val widgetPlacements: List<WidgetPlacement> = emptyList(),
     val selectedWallpaperId: String? = null,
     val iconStyle: String = "ORIGINAL",
+    val iconShape: String = "none",
     val iconAccentMode: String = "wallpaper",
     val widgetCarouselHeight: String = WidgetCarouselHeight.MEDIUM.id,
     val widgetMonochromeTheme: Boolean = true,
@@ -144,6 +145,14 @@ data class HomePrefs(
     val showWeatherHeader: Boolean = false,
     val showFocusDigest: Boolean = false,
     val showFocusProfilesBar: Boolean = false,
+    val hapticFeedback: Boolean = true,
+    val allowHomeRotation: Boolean = false,
+    val showBattery: Boolean = false,
+    val showClockDate: Boolean = true,
+    val weatherUnits: String = "celsius",
+    val twoColumnLargeScreen: Boolean = false,
+    val smartSort: Boolean = false,
+    val pitchBlack: Boolean = false,
     /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
     val activeFocusProfileId: Int? = null,
     /** Header style for the clock/date header area (standard spacing or compact). */
@@ -260,6 +269,7 @@ class PrefsRepository internal constructor(
         val WIDGET_PLACEMENTS_RAW = stringPreferencesKey("widget_placements_raw")
         val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
         val ICON_STYLE = stringPreferencesKey("icon_style")
+        val ICON_SHAPE = stringPreferencesKey("icon_shape")
         val ICON_ACCENT_MODE = stringPreferencesKey("icon_accent_mode")
         val WIDGET_CAROUSEL_HEIGHT = stringPreferencesKey("widget_carousel_height")
         val WIDGET_MONOCHROME_THEME = booleanPreferencesKey("widget_monochrome_theme")
@@ -270,6 +280,14 @@ class PrefsRepository internal constructor(
         val SHOW_WEATHER_HEADER = booleanPreferencesKey("show_weather_header")
         val SHOW_FOCUS_DIGEST = booleanPreferencesKey("show_focus_digest")
         val SHOW_FOCUS_PROFILES_BAR = booleanPreferencesKey("show_focus_profiles_bar")
+        val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+        val ALLOW_HOME_ROTATION = booleanPreferencesKey("allow_home_rotation")
+        val SHOW_BATTERY = booleanPreferencesKey("show_battery")
+        val SHOW_CLOCK_DATE = booleanPreferencesKey("show_clock_date")
+        val WEATHER_UNITS = stringPreferencesKey("weather_units")
+        val TWO_COLUMN_LARGE_SCREEN = booleanPreferencesKey("two_column_large_screen")
+        val SMART_SORT = booleanPreferencesKey("smart_sort")
+        val PITCH_BLACK = booleanPreferencesKey("pitch_black")
         /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
         val ACTIVE_FOCUS_PROFILE_ID = intPreferencesKey("active_focus_profile_id")
         val DEV_PRO_UNLOCK = booleanPreferencesKey("dev_pro_unlock")
@@ -388,6 +406,7 @@ class PrefsRepository internal constructor(
             },
             selectedWallpaperId = p[SELECTED_WALLPAPER_ID]?.takeIf { it.isNotBlank() },
             iconStyle = p[ICON_STYLE] ?: "ORIGINAL",
+            iconShape = p[ICON_SHAPE] ?: "none",
             iconAccentMode = p[ICON_ACCENT_MODE] ?: "wallpaper",
             widgetCarouselHeight = WidgetCarouselHeight.fromId(p[WIDGET_CAROUSEL_HEIGHT]).id,
             widgetMonochromeTheme = p[WIDGET_MONOCHROME_THEME] ?: true,
@@ -401,6 +420,14 @@ class PrefsRepository internal constructor(
             showWeatherHeader = p[SHOW_WEATHER_HEADER] ?: false,
             showFocusDigest = p[SHOW_FOCUS_DIGEST] ?: false,
             showFocusProfilesBar = p[SHOW_FOCUS_PROFILES_BAR] ?: false,
+            hapticFeedback = p[HAPTIC_FEEDBACK] ?: true,
+            allowHomeRotation = p[ALLOW_HOME_ROTATION] ?: false,
+            showBattery = p[SHOW_BATTERY] ?: false,
+            showClockDate = p[SHOW_CLOCK_DATE] ?: true,
+            weatherUnits = p[WEATHER_UNITS] ?: "celsius",
+            twoColumnLargeScreen = p[TWO_COLUMN_LARGE_SCREEN] ?: false,
+            smartSort = p[SMART_SORT] ?: false,
+            pitchBlack = p[PITCH_BLACK] ?: false,
             activeFocusProfileId = p[ACTIVE_FOCUS_PROFILE_ID],
             headerStyle = HeaderStyle.fromId(p[HEADER_STYLE]).id,
         )
@@ -842,6 +869,10 @@ class PrefsRepository internal constructor(
         dataStore.edit { it[ICON_STYLE] = style.name }
     }
 
+    suspend fun setIconShape(shape: String) {
+        dataStore.edit { it[ICON_SHAPE] = shape }
+    }
+
     suspend fun setIconAccentMode(mode: io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) {
         dataStore.edit { it[ICON_ACCENT_MODE] = mode.id }
     }
@@ -869,6 +900,15 @@ class PrefsRepository internal constructor(
     suspend fun setShowFocusProfilesBar(show: Boolean) {
         dataStore.edit { it[SHOW_FOCUS_PROFILES_BAR] = show }
     }
+
+    suspend fun setHapticFeedback(enabled: Boolean) { dataStore.edit { it[HAPTIC_FEEDBACK] = enabled } }
+    suspend fun setAllowHomeRotation(enabled: Boolean) { dataStore.edit { it[ALLOW_HOME_ROTATION] = enabled } }
+    suspend fun setShowBattery(enabled: Boolean) { dataStore.edit { it[SHOW_BATTERY] = enabled } }
+    suspend fun setShowClockDate(enabled: Boolean) { dataStore.edit { it[SHOW_CLOCK_DATE] = enabled } }
+    suspend fun setWeatherUnits(units: String) { dataStore.edit { it[WEATHER_UNITS] = units } }
+    suspend fun setTwoColumnLargeScreen(enabled: Boolean) { dataStore.edit { it[TWO_COLUMN_LARGE_SCREEN] = enabled } }
+    suspend fun setSmartSort(enabled: Boolean) { dataStore.edit { it[SMART_SORT] = enabled } }
+    suspend fun setPitchBlack(enabled: Boolean) { dataStore.edit { it[PITCH_BLACK] = enabled } }
 
     suspend fun setActiveFocusProfileId(id: Int) {
         dataStore.edit { it[ACTIVE_FOCUS_PROFILE_ID] = id }
