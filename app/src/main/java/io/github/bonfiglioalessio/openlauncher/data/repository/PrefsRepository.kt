@@ -132,6 +132,8 @@ data class HomePrefs(
     val selectedWallpaperId: String? = null,
     val iconStyle: String = "ORIGINAL",
     val iconShape: String = "none",
+    val selectedThemeId: String? = null,
+    val clockTheme: String = "EDITORIAL",
     val iconAccentMode: String = "wallpaper",
     val widgetCarouselHeight: String = WidgetCarouselHeight.MEDIUM.id,
     val widgetMonochromeTheme: Boolean = true,
@@ -275,6 +277,8 @@ class PrefsRepository internal constructor(
         val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
         val ICON_STYLE = stringPreferencesKey("icon_style")
         val ICON_SHAPE = stringPreferencesKey("icon_shape")
+        val SELECTED_THEME_ID = stringPreferencesKey("selected_theme_id")
+        val CLOCK_THEME = stringPreferencesKey("clock_theme")
         val ICON_ACCENT_MODE = stringPreferencesKey("icon_accent_mode")
         val WIDGET_CAROUSEL_HEIGHT = stringPreferencesKey("widget_carousel_height")
         val WIDGET_MONOCHROME_THEME = booleanPreferencesKey("widget_monochrome_theme")
@@ -417,6 +421,8 @@ class PrefsRepository internal constructor(
             selectedWallpaperId = p[SELECTED_WALLPAPER_ID]?.takeIf { it.isNotBlank() },
             iconStyle = p[ICON_STYLE] ?: "ORIGINAL",
             iconShape = p[ICON_SHAPE] ?: "none",
+            selectedThemeId = p[SELECTED_THEME_ID]?.takeIf { it.isNotBlank() },
+            clockTheme = p[CLOCK_THEME] ?: "EDITORIAL",
             iconAccentMode = p[ICON_ACCENT_MODE] ?: "wallpaper",
             widgetCarouselHeight = WidgetCarouselHeight.fromId(p[WIDGET_CAROUSEL_HEIGHT]).id,
             widgetMonochromeTheme = p[WIDGET_MONOCHROME_THEME] ?: true,
@@ -886,6 +892,16 @@ class PrefsRepository internal constructor(
 
     suspend fun setIconShape(shape: String) {
         dataStore.edit { it[ICON_SHAPE] = shape }
+    }
+
+    suspend fun setSelectedThemeId(id: String?) {
+        dataStore.edit { prefs ->
+            if (id.isNullOrBlank()) prefs.remove(SELECTED_THEME_ID) else prefs[SELECTED_THEME_ID] = id
+        }
+    }
+
+    suspend fun setClockTheme(theme: io.github.bonfiglioalessio.openlauncher.trellis.theme.ClockTheme) {
+        dataStore.edit { it[CLOCK_THEME] = theme.name }
     }
 
     suspend fun setIconAccentMode(mode: io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) {

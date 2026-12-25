@@ -131,6 +131,7 @@ internal fun AppearanceSettingsContent(
     onSelectIconAccent: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) -> Unit = {},
     onSelectIconShape: (String) -> Unit = {},
     onOpenThemeEditor: () -> Unit = {},
+    onSelectBuiltInTheme: (io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInTheme) -> Unit = {},
 ) {
     var textScaleSlider by remember(homePrefs.textSizeScale) {
         mutableFloatStateOf(homePrefs.textSizeScale)
@@ -284,6 +285,23 @@ internal fun AppearanceSettingsContent(
                     Text(text = stringResource(labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+    SectionHeader(stringResource(R.string.settings_builtin_themes_title))
+    io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInThemes.ordered().forEach { theme ->
+        val selected = homePrefs.selectedThemeId == theme.id
+        SettingsAction(
+            title = theme.name,
+            subtitle = "${theme.category} · ${theme.iconStyle.label}${if (theme.isDynamic) " · " + stringResource(R.string.settings_builtin_themes_dynamic) else ""}",
+            onClick = { onSelectBuiltInTheme(theme) },
+        )
+        if (selected) {
+            Text(
+                text = stringResource(R.string.settings_builtin_themes_applied),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
         }
     }
     SettingsToggle(

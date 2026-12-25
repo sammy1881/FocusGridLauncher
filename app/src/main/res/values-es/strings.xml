@@ -714,4 +714,7 @@
     <string name="settings_theme_editor_preview">Icon style: %1$s · Accent: %2$s</string>
     <string name="settings_icon_accent">Icon accent</string>
     <string name="action_apply">Apply</string>
+    <string name="settings_builtin_themes_title">Built-in themes</string>
+    <string name="settings_builtin_themes_dynamic">Day/night</string>
+    <string name="settings_builtin_themes_applied">Applied</string>
 </resources>

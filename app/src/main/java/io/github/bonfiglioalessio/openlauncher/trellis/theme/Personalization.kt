@@ -32,7 +32,13 @@ enum class IconStyle(val label: String, val description: String) {
     ORIGINAL("Original", "App icons as provided by the system or icon pack"),
     TINTED("Tinted", "App icon on a wallpaper-tinted tile"),
     THEMED("Themed", "Monochrome glyph tinted from the wallpaper"),
-    OUTLINE("Outline", "Outline glyph on a clear tile");
+    OUTLINE("Outline", "Outline glyph on a clear tile"),
+    DOTS("Dots", "Minimal dot-style tile with a small glyph"),
+    GLASS("Glass", "Translucent frosted tile with a small glyph"),
+    NEO("Neo", "Soft neumorphic light tile"),
+    FLAT("Flat", "Solid accent tile with a small glyph"),
+    SQUIRCLE("Squircle", "Squircle-clipped icon on a tinted tile"),
+    CIRCLE("Circle", "Circle-clipped icon on a tinted tile");
 
     companion object {
         fun fromKey(key: String?, fallback: IconStyle = ORIGINAL): IconStyle =
@@ -137,7 +143,7 @@ object IconStylePolicy {
         else -> style.name.lowercase()
     }
     fun fallbackForMissingMonochrome(style: IconStyle): String = when (style) {
-        IconStyle.THEMED, IconStyle.OUTLINE -> "original"
+        IconStyle.THEMED, IconStyle.OUTLINE, IconStyle.DOTS, IconStyle.GLASS, IconStyle.NEO, IconStyle.FLAT, IconStyle.SQUIRCLE, IconStyle.CIRCLE -> "original"
         else -> style.name.lowercase()
     }
     fun cacheKey(style: IconStyle, accentMode: String): String = "${style.name.lowercase()}|$accentMode"

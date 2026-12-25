@@ -726,6 +726,17 @@ fun SettingsScreen(
                             onSelectIconAccent = { mode -> scope.launch { prefsRepository.setIconAccentMode(mode) } },
                             onSelectIconShape = { shape -> scope.launch { prefsRepository.setIconShape(shape) } },
                             onOpenThemeEditor = { showThemeEditor = true },
+                            onSelectBuiltInTheme = { theme ->
+                                scope.launch {
+                                    prefsRepository.setSelectedThemeId(theme.id)
+                                    prefsRepository.setSelectedWallpaperId(theme.wallpaperIdForHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)))
+                                    prefsRepository.setIconStyle(theme.iconStyle)
+                                    prefsRepository.setIconShape(theme.iconShape)
+                                    prefsRepository.setIconAccentMode(theme.accentMode)
+                                    prefsRepository.setClockTheme(theme.clockTheme)
+                                    prefsRepository.setPitchBlack(theme.pitchBlack)
+                                }
+                            },
                         )
 
                         SettingsDestination.HOME -> HomeSettingsContent(

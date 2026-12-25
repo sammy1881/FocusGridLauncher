@@ -1263,6 +1263,12 @@ class HomeViewModel internal constructor(
         }
     }
 
+    fun setSelectedWallpaperId(id: String?) {
+        viewModelScope.launch(ioDispatcher) {
+            prefsRepository.setSelectedWallpaperId(id)
+        }
+    }
+
     fun setWidgetCarouselHeight(heightId: String) {
         viewModelScope.launch(ioDispatcher) {
             prefsRepository.setWidgetCarouselHeight(heightId)

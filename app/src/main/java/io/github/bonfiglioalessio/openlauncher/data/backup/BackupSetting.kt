@@ -90,6 +90,8 @@ sealed class BackupSetting(val name: String) {
             Number(PrefsRepository.USAGE_BREAKER_LIMIT_MINUTES, 5..240),
             Choice(PrefsRepository.WEATHER_UNITS) { id -> if (id == "celsius" || id == "fahrenheit") id else null },
             Choice(PrefsRepository.ICON_SHAPE) { id -> if (id in listOf("none", "squircle", "circle", "rounded_square")) id else null },
+            Choice(PrefsRepository.SELECTED_THEME_ID) { id -> if (io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInThemes.find(id) != null) id else null },
+            Choice(PrefsRepository.CLOCK_THEME) { id -> if (id in io.github.bonfiglioalessio.openlauncher.trellis.theme.ClockTheme.entries.map { it.name }) id else null },
             Flag(PrefsRepository.AGENT_COMPANION_ENABLED),
             Flag(PrefsRepository.SHOW_AGENTS_ON_HOME),
             // ACTIVE_FOCUS_PROFILE_ID is deliberately excluded: profile rows are not backed up,

@@ -135,9 +135,25 @@ object AppIconCache {
         val canvas = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val radius = size * 0.24f
-        if (style == "tinted" || style == "themed") {
+        if (style == "tinted" || style == "themed" || style == "squircle" || style == "circle") {
             paint.color = accent and 0x00FFFFFF or (0x55 shl 24)
+            if (style == "circle") canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+            else canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        } else if (style == "glass") {
+            paint.color = 0xFFFFFFFF.toInt() and 0x00FFFFFF or (0x44 shl 24)
             canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        } else if (style == "neo") {
+            paint.color = 0xFFE8E8EC.toInt()
+            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        } else if (style == "flat") {
+            paint.color = accent
+            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        } else if (style == "dots") {
+            paint.color = accent and 0x00FFFFFF or (0x33 shl 24)
+            canvas.drawRoundRect(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+            paint.color = accent
+            canvas.drawCircle(size * 0.18f, size * 0.18f, size * 0.04f, paint)
+            canvas.drawCircle(size * 0.82f, size * 0.82f, size * 0.04f, paint)
         }
         val scale = if (style == "outline") 0.78f else 0.72f
         val target = (size * scale).toInt().coerceAtLeast(1)

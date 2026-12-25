@@ -131,6 +131,7 @@ import io.github.bonfiglioalessio.openlauncher.ui.components.nextDismissedMediaK
 import io.github.bonfiglioalessio.openlauncher.ui.components.NiagaraWaveRail
 import io.github.bonfiglioalessio.openlauncher.ui.components.QuickActionButton
 import io.github.bonfiglioalessio.openlauncher.ui.components.QuickChipsRow
+import io.github.bonfiglioalessio.openlauncher.ui.components.AgentSwitcherRow
 import io.github.bonfiglioalessio.openlauncher.ui.components.RailSide
 import io.github.bonfiglioalessio.openlauncher.ui.components.resolveDualRailVisibility
 import io.github.bonfiglioalessio.openlauncher.ui.components.shouldFillRowWidth
@@ -227,6 +228,37 @@ fun HomeScreen(
         weatherNow = if (homePrefs.showWeatherHeader) {
             io.github.bonfiglioalessio.openlauncher.trellis.weather.WeatherCompanionProvider(context).getCurrentWeather()
         } else null
+    }
+    // Day/night dynamic themes: re-apply the right wallpaper at the 06:00/20:00 boundary.
+    val dynamicHour = remember { mutableStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
+    LaunchedEffect(homePrefs.selectedThemeId, dynamicHour.value) {
+        val theme = io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInThemes.find(homePrefs.selectedThemeId)
+        if (theme != null && theme.isDynamic) {
+            val wallpaperId = theme.wallpaperIdForHour(dynamicHour.value)
+            val wallpaper = io.github.bonfiglioalessio.openlauncher.trellis.theme.BuiltInWallpaperCatalog.find(wallpaperId)
+            if (wallpaper != null && wallpaperId != homePrefs.selectedWallpaperId) {
+                runCatching {
+                    val drawable = androidx.core.content.ContextCompat.getDrawable(context, wallpaper.drawableRes)
+                    if (drawable != null) {
+                        val bitmap = android.graphics.Bitmap.createBitmap(1080, 1920, android.graphics.Bitmap.Config.ARGB_8888)
+                        val canvas = android.graphics.Canvas(bitmap)
+                        drawable.setBounds(0, 0, 1080, 1920)
+                        drawable.draw(canvas)
+                        android.app.WallpaperManager.getInstance(context).setBitmap(
+                            bitmap, android.graphics.Rect(0, 0, 1080, 1920), true,
+                            android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK,
+                        )
+                        viewModel.setSelectedWallpaperId(wallpaperId)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            dynamicHour.value = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        }
     }
     val mediaState by viewModel.mediaState.collectAsStateWithLifecycle()
     val notificationPreviews by viewModel.notificationPreviews.collectAsStateWithLifecycle()
@@ -1378,6 +1410,10 @@ fun HomeScreen(
                             onAppClick = { app -> launchApp(app, false) },
                             onCustomizeChips = { modals.showEditQuickChips = true },
                         )
+                    }
+
+                    if (agentPrefs.showAgentsOnHome) {
+                        AgentSwitcherRow(onSelectAgent = { viewModel.openSearch() })
                     }
 
                     AnimatedVisibility(
