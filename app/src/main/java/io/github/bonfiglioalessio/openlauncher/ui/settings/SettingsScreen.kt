@@ -181,6 +181,7 @@ fun SettingsScreen(
     var showBottomBarDialog by remember { mutableStateOf(false) }
     var showSearchEngineDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showThemeEditor by remember { mutableStateOf(false) }
     var showFavoritesDisplayModeDialog by remember { mutableStateOf(false) }
     var showDrawerFoldersModeDialog by remember { mutableStateOf(false) }
     var showFolderIconStyleDialog by remember { mutableStateOf(false) }
@@ -724,6 +725,7 @@ fun SettingsScreen(
                             onSelectIconStyle = { style -> scope.launch { prefsRepository.setIconStyle(style) } },
                             onSelectIconAccent = { mode -> scope.launch { prefsRepository.setIconAccentMode(mode) } },
                             onSelectIconShape = { shape -> scope.launch { prefsRepository.setIconShape(shape) } },
+                            onOpenThemeEditor = { showThemeEditor = true },
                         )
 
                         SettingsDestination.HOME -> HomeSettingsContent(
@@ -798,6 +800,18 @@ fun SettingsScreen(
                             },
                             onPitchBlackChange = { enabled ->
                                 scope.launch { prefsRepository.setPitchBlack(enabled) }
+                            },
+                            onNotificationSummaryChange = { enabled ->
+                                scope.launch { prefsRepository.setNotificationSummary(enabled) }
+                            },
+                            onNotificationSummaryExcludeConversationsChange = { enabled ->
+                                scope.launch { prefsRepository.setNotificationSummaryExcludeConversations(enabled) }
+                            },
+                            onNotificationSummaryIncludeSilentChange = { enabled ->
+                                scope.launch { prefsRepository.setNotificationSummaryIncludeSilent(enabled) }
+                            },
+                            onUsageBreakerChange = { enabled ->
+                                scope.launch { prefsRepository.setUsageBreaker(enabled) }
                             },
                             onHeaderStyleChange = { style ->
                                 scope.launch { prefsRepository.setHeaderStyle(style) }
@@ -1248,6 +1262,23 @@ fun SettingsScreen(
             },
             onDismiss = { showFolderOpenStyleDialog = false },
         )
+    }
+
+    if (showThemeEditor) {
+        NiagaraBottomSheet(onDismiss = { showThemeEditor = false }) {
+            ThemeEditorSheet(
+                homePrefs = homePrefs,
+                onApply = { draft ->
+                    scope.launch {
+                        prefsRepository.setSelectedWallpaperId(draft.wallpaperId)
+                        prefsRepository.setIconStyle(draft.iconStyle)
+                        prefsRepository.setIconAccentMode(draft.accentMode)
+                    }
+                    showThemeEditor = false
+                },
+                onDismiss = { showThemeEditor = false },
+            )
+        }
     }
 
     if (showThemeDialog) {

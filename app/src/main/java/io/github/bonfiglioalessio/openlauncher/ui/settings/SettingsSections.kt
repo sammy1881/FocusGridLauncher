@@ -130,6 +130,7 @@ internal fun AppearanceSettingsContent(
     onSelectIconStyle: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconStyle) -> Unit = {},
     onSelectIconAccent: (io.github.bonfiglioalessio.openlauncher.trellis.theme.IconAccentMode) -> Unit = {},
     onSelectIconShape: (String) -> Unit = {},
+    onOpenThemeEditor: () -> Unit = {},
 ) {
     var textScaleSlider by remember(homePrefs.textSizeScale) {
         mutableFloatStateOf(homePrefs.textSizeScale)
@@ -149,6 +150,11 @@ internal fun AppearanceSettingsContent(
         title = stringResource(R.string.settings_theme),
         subtitle = themeModeLabel(themeMode),
         onClick = onOpenThemeDialog,
+    )
+    SettingsAction(
+        title = stringResource(R.string.settings_theme_editor_title),
+        subtitle = stringResource(R.string.settings_theme_editor_desc),
+        onClick = onOpenThemeEditor,
     )
     SettingsAction(
         title = stringResource(R.string.settings_icon_pack),
@@ -633,6 +639,10 @@ internal fun HomeSettingsContent(
     onTwoColumnLargeScreenChange: (Boolean) -> Unit,
     onSmartSortChange: (Boolean) -> Unit,
     onPitchBlackChange: (Boolean) -> Unit,
+    onNotificationSummaryChange: (Boolean) -> Unit,
+    onNotificationSummaryExcludeConversationsChange: (Boolean) -> Unit,
+    onNotificationSummaryIncludeSilentChange: (Boolean) -> Unit,
+    onUsageBreakerChange: (Boolean) -> Unit,
     onHeaderStyleChange: (io.github.bonfiglioalessio.openlauncher.data.model.HeaderStyle) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.settings_section_home_style))
@@ -810,6 +820,30 @@ internal fun HomeSettingsContent(
         subtitle = stringResource(R.string.settings_pitch_black_desc),
         checked = homePrefs.pitchBlack,
         onCheckedChange = onPitchBlackChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_notification_summary),
+        subtitle = stringResource(R.string.settings_notification_summary_desc),
+        checked = homePrefs.notificationSummary,
+        onCheckedChange = onNotificationSummaryChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_notification_summary_exclude_conversations),
+        subtitle = stringResource(R.string.settings_notification_summary_exclude_conversations_desc),
+        checked = homePrefs.notificationSummaryExcludeConversations,
+        onCheckedChange = onNotificationSummaryExcludeConversationsChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_notification_summary_include_silent),
+        subtitle = stringResource(R.string.settings_notification_summary_include_silent_desc),
+        checked = homePrefs.notificationSummaryIncludeSilent,
+        onCheckedChange = onNotificationSummaryIncludeSilentChange,
+    )
+    SettingsToggle(
+        title = stringResource(R.string.settings_usage_breaker),
+        subtitle = stringResource(R.string.settings_usage_breaker_desc),
+        checked = homePrefs.usageBreaker,
+        onCheckedChange = onUsageBreakerChange,
     )
     SectionHeader(stringResource(R.string.settings_header_style))
     Text(

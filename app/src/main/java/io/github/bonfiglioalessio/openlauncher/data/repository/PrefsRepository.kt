@@ -153,6 +153,11 @@ data class HomePrefs(
     val twoColumnLargeScreen: Boolean = false,
     val smartSort: Boolean = false,
     val pitchBlack: Boolean = false,
+    val notificationSummary: Boolean = false,
+    val notificationSummaryExcludeConversations: Boolean = true,
+    val notificationSummaryIncludeSilent: Boolean = false,
+    val usageBreaker: Boolean = false,
+    val usageBreakerLimitMinutes: Int = 30,
     /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
     val activeFocusProfileId: Int? = null,
     /** Header style for the clock/date header area (standard spacing or compact). */
@@ -288,6 +293,11 @@ class PrefsRepository internal constructor(
         val TWO_COLUMN_LARGE_SCREEN = booleanPreferencesKey("two_column_large_screen")
         val SMART_SORT = booleanPreferencesKey("smart_sort")
         val PITCH_BLACK = booleanPreferencesKey("pitch_black")
+        val NOTIFICATION_SUMMARY = booleanPreferencesKey("notification_summary")
+        val NOTIFICATION_SUMMARY_EXCLUDE_CONVERSATIONS = booleanPreferencesKey("notification_summary_exclude_conversations")
+        val NOTIFICATION_SUMMARY_INCLUDE_SILENT = booleanPreferencesKey("notification_summary_include_silent")
+        val USAGE_BREAKER = booleanPreferencesKey("usage_breaker")
+        val USAGE_BREAKER_LIMIT_MINUTES = intPreferencesKey("usage_breaker_limit_minutes")
         /** Id of the currently active Focus profile; null resolves to the first by orderIndex. */
         val ACTIVE_FOCUS_PROFILE_ID = intPreferencesKey("active_focus_profile_id")
         val DEV_PRO_UNLOCK = booleanPreferencesKey("dev_pro_unlock")
@@ -428,6 +438,11 @@ class PrefsRepository internal constructor(
             twoColumnLargeScreen = p[TWO_COLUMN_LARGE_SCREEN] ?: false,
             smartSort = p[SMART_SORT] ?: false,
             pitchBlack = p[PITCH_BLACK] ?: false,
+            notificationSummary = p[NOTIFICATION_SUMMARY] ?: false,
+            notificationSummaryExcludeConversations = p[NOTIFICATION_SUMMARY_EXCLUDE_CONVERSATIONS] ?: true,
+            notificationSummaryIncludeSilent = p[NOTIFICATION_SUMMARY_INCLUDE_SILENT] ?: false,
+            usageBreaker = p[USAGE_BREAKER] ?: false,
+            usageBreakerLimitMinutes = p[USAGE_BREAKER_LIMIT_MINUTES] ?: 30,
             activeFocusProfileId = p[ACTIVE_FOCUS_PROFILE_ID],
             headerStyle = HeaderStyle.fromId(p[HEADER_STYLE]).id,
         )
@@ -909,6 +924,11 @@ class PrefsRepository internal constructor(
     suspend fun setTwoColumnLargeScreen(enabled: Boolean) { dataStore.edit { it[TWO_COLUMN_LARGE_SCREEN] = enabled } }
     suspend fun setSmartSort(enabled: Boolean) { dataStore.edit { it[SMART_SORT] = enabled } }
     suspend fun setPitchBlack(enabled: Boolean) { dataStore.edit { it[PITCH_BLACK] = enabled } }
+    suspend fun setNotificationSummary(enabled: Boolean) { dataStore.edit { it[NOTIFICATION_SUMMARY] = enabled } }
+    suspend fun setNotificationSummaryExcludeConversations(enabled: Boolean) { dataStore.edit { it[NOTIFICATION_SUMMARY_EXCLUDE_CONVERSATIONS] = enabled } }
+    suspend fun setNotificationSummaryIncludeSilent(enabled: Boolean) { dataStore.edit { it[NOTIFICATION_SUMMARY_INCLUDE_SILENT] = enabled } }
+    suspend fun setUsageBreaker(enabled: Boolean) { dataStore.edit { it[USAGE_BREAKER] = enabled } }
+    suspend fun setUsageBreakerLimitMinutes(minutes: Int) { dataStore.edit { it[USAGE_BREAKER_LIMIT_MINUTES] = minutes.coerceIn(5, 240) } }
 
     suspend fun setActiveFocusProfileId(id: Int) {
         dataStore.edit { it[ACTIVE_FOCUS_PROFILE_ID] = id }

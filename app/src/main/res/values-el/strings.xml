@@ -697,4 +697,17 @@
     <string name="icon_shape_squircle">Squircle</string>
     <string name="icon_shape_circle">Circle</string>
     <string name="icon_shape_rounded_square">Rounded square</string>
+    <string name="settings_notification_summary">Notification Summary</string>
+    <string name="settings_notification_summary_desc">Bundle non-urgent notifications every 6 hours</string>
+    <string name="settings_notification_summary_exclude_conversations">Exclude conversations</string>
+    <string name="settings_notification_summary_exclude_conversations_desc">Deliver conversations immediately</string>
+    <string name="settings_notification_summary_include_silent">Include silent notifications</string>
+    <string name="settings_notification_summary_include_silent_desc">Also summarize silent notifications</string>
+    <string name="settings_usage_breaker">Usage Breaker</string>
+    <string name="settings_usage_breaker_desc">Reminders to take breaks after sustained app use</string>
+    <string name="settings_theme_editor_title">Theme editor</string>
+    <string name="settings_theme_editor_desc">Edit wallpaper, icons and clock with live preview</string>
+    <string name="settings_theme_editor_preview">Icon style: %1$s · Accent: %2$s</string>
+    <string name="settings_icon_accent">Icon accent</string>
+    <string name="action_apply">Apply</string>
 </resources>
